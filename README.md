@@ -28,13 +28,13 @@ Library → **Riffs** is a repertoire of 73 real-song guitar parts across altern
 
 Selection, source checks and limitations: [Riff library research](RIFF_LIBRARY_RESEARCH.md).
 
-## Explore & develop
+## Fretboard fluency
 
-Twelve featured studies lead with advanced alternative, Midwest emo and shoegaze ideas. Five original four-step studies cover open-string changing harmony, one moving inner voice, motifs through changes, three-note cells across 4/4 and fourth stacks over a drone. They join FACGCE, drone/maj9/power-add9 studies, odd meters, delay rhythm and guide tones. Open strings, changing harmony ends with a harder written study: bass/high-E pinches, sixteenth-note string skips and upper chords on 3–3–2 accents, starting at 55 bpm with a 100 bpm goal. The other studies end with constrained phrase-writing tasks completed by playing in the app; recording is never required. Criteria describe voice balance, sustain, rests or pulse as well as clean notes.
+[Open the guitar path](https://yuri-r2.github.io/fretlab/guitar/#learn). Eight original studies each have three fully written four-bar versions in all twelve keys. Choose a sound with **Listen**, then select any version. The parts move through rock octaves, a riff in two positions, pentatonic slides, harmonized sixths, triad inversions, a sustained high voice, chord thirds and a two-register chorus.
 
-Choose any study. Today's automatic plan uses a short listening/map stage when the focus has one, then practice and application. Foundations and technique remain available through Learn and the full exercise search. **Skip** moves an exercise out of normal lists, search, favorites, history and practice plans without marking it complete or deleting its records. Open **Skipped exercises** in the Library and choose **Restore** to bring it back.
+**Hide frets** leaves the note names on their strings and silences the guide. Keep **Backing chords** on to hear the changes. **Listen first** briefly reveals the tab and guide. Today's plan finishes with this recall pass. The Progress view separates completed parts by key. Learn holds the theory reference below the playable studies.
 
-The sources, app critique and remaining validation questions are in [Advanced practice research](ADVANCED_PRACTICE_RESEARCH.md).
+The full exercise catalog keeps the previous guitar studies, techniques, scales and alternate tunings. **Skip** removes an exercise from recommendations, normal lists and plans while keeping its records. **Skipped exercises** in Library restores it. See [the design comparisons](FRETBOARD_RESEARCH.md).
 
 ## Learn path
 
@@ -112,11 +112,11 @@ Advanced checks verify the moving inner voices and modal spellings, creative tas
 
 Practice and transport checks cover bar buttons and snapping in a 120-bar exercise, trusted touch navigation/scrolling without drag selection, mouse and keyboard selection, clean loop-boundary labels, exact straight/swung looping, inline future-key notes, reload resume and legacy spot/skip restoration. Advanced content checks verify the final open-string study’s complete rhythm, 3–3–2 accents, pinches, string skips and chord pitches.
 
-Install Playwright and Chromium, then run all eleven suites: `node tests/validate.js`, `node tests/smoke.js`, `node tests/practice.js`, `node tests/desktop.js`, `node tests/transport.js`, `node tests/chords.js`, `node tests/rhythm.js`, `node tests/essentials.js`, `node tests/advanced.js`, `node tests/audio.js`, and `node tests/riffs.js`. They cover exercise and quiz content, desktop and narrow-window layouts, reference preferences and previews, navigation, progression and review, pause/seek/count-in behavior, and audio timing across loop changes. Rhythm and featured-study checks verify bar counts, click modes, priority ordering and focus selection. Chord checks verify all 24 discovery voicings, all twelve transpositions of the movable forms, pitches, fingers, barres, exclusive open/movable classification, genre filters and small default sets.
+Install Playwright and Chromium, then run all thirteen suites including `node tests/fluency.js` and `node tests/band.js`, plus `node tests/validate.js`, `node tests/smoke.js`, `node tests/practice.js`, `node tests/desktop.js`, `node tests/transport.js`, `node tests/chords.js`, `node tests/rhythm.js`, `node tests/essentials.js`, `node tests/advanced.js`, `node tests/audio.js`, and `node tests/riffs.js`. They cover exercise and quiz content, desktop and narrow-window layouts, reference preferences and previews, navigation, progression and review, pause/seek/count-in behavior, and audio timing across loop changes. Rhythm and featured-study checks verify bar counts, click modes, priority ordering and focus selection. Chord checks verify all 24 discovery voicings, all twelve transpositions of the movable forms, pitches, fingers, barres, exclusive open/movable classification, genre filters and small default sets.
 
 ## Other tools
 
-- **Today**: a time-budgeted plan with a chosen focus, due reviews, a lesson when time allows, and an application using the same material; fixed routines (Quick 15, Deep 45 and Riff writer 20); and a reflection that greets you next session. Practice statistics and the 7-day chart are in Progress.
+- **Today** gives you a study to preview and play. Its timed fretboard plan revisits due parts, cycles through variations in blocks of up to six minutes and returns to the opening line with frets hidden. Quick covers octaves, unisons and slides. Deep moves from sixths to a chorus. Riff writer keeps the open-ended writing challenges.
 - **Metronome**: click, wood, beep or drum beats, swing, tap tempo, time signatures, accents, speed trainer, gap trainer and tempo log
 - **Fretboard trainer**: find the note, name the note, intervals, find them all, and a progress map
 - **Ear trainer**: scale degrees in a key, intervals and chord types
