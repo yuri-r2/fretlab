@@ -1,0 +1,22 @@
+name: Fretboard checks
+on:
+  push:
+    branches: [fretboard-checks]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: npm install --no-save playwright && npx playwright install --with-deps chromium
+      - run: |
+          failed=0
+          for test in tests/*.js; do
+            echo "Running $test"
+            timeout 120 node "$test" || failed=1
+          done
+          exit "$failed"
