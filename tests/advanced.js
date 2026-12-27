@@ -76,7 +76,9 @@ const tmp = path.join(os.tmpdir(),'fretlab-advanced.html');fs.writeFileSync(tmp,
   await page.click('#libraryNav [data-go="explorer"]');await page.selectOption('#xScale','major');
   assert.equal(await page.locator('#xEx [data-ex="majcaged"]').count(),0,'Scales hides skipped exercises');
   await page.click('#libraryNav [data-go="voicings"]');
-  assert.equal(await page.locator('#chordCards [data-study="neck_octaves"]').count(),0,'related-study links hide skipped exercises');
+  await page.evaluate(()=>window.__A.skipExercise('adv_pedals'));
+  assert.equal(await page.locator('#chordCards [data-study="adv_pedals"]').count(),0,'related-study links hide skipped exercises');
+  await page.evaluate(()=>window.__A.skipExercise('adv_pedals'));
   await page.click('.tab[data-tab="learn"]');
   const lesson=await page.evaluate(()=>{const u=window.__A.UNITS.find(u=>u.practice.some(p=>p.ex==='cagedarp'));return {id:u.id,index:u.practice.findIndex(p=>p.ex==='cagedarp')};});
   await page.click('#theoryShelf summary');await page.click('#lnUnits [data-unit="'+lesson.id+'"]');await page.click('#lnTabs [data-v="practice"]');

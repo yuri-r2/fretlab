@@ -831,3 +831,23 @@ select,input[type=number],input[type=text]{border-color:transparent;background:v
   #view-today{gap:16px}
   #view-today .vhead{margin:0}
 }
+/* Give the score priority on the short studies. */
+.neck-player .practice-workspace>h2{margin:0}
+.neck-player .practice-stage,.neck-player .practice-workspace{gap:12px}
+.neck-player .practice-stage .ptrans{padding-block:4px}
+.neck-player .practice-instruction{line-height:1.55}
+.neck-player .tab-bar-nav{flex-wrap:wrap;gap:6px}
+.neck-player .bar-strip{margin-right:auto}
+.neck-player #pCtl .chip:has(:disabled){opacity:.65}
+.neck-player .steps{flex-wrap:nowrap;overflow-x:auto}
+.neck-player .steps button{flex-shrink:0}
+#neckTitle{display:flex;align-items:center;flex-wrap:wrap;gap:10px 18px;justify-content:space-between}
+#neckTitle h2{font-size:clamp(24px,2.5vw,32px);font-weight:500}
+@media(max-width:760px){
+  .neck-player #pCat{display:none}
+  .neck-player #pFocusPick,.neck-player #pSkip,.neck-player #pFav{padding-inline:4px}
+  .neck-player .practice-stage{gap:9px}
+  .neck-player .steps button{padding:7px 9px}
+  .neck-player .practice-instruction b{display:none}
+  .neck-player .tab-bar-nav .chip{min-height:40px}
+}

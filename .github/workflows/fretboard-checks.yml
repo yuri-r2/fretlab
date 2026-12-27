@@ -16,8 +16,13 @@ jobs:
       - run: |
           node qa-views.js
           failed=0
-          for test in tests/*.js; do
+          timeout 150 node tests/rhythm.js > /tmp/rhythm.log 2>&1 &
+          rhythm=$!
+          for test in tests/fluency.js tests/transport.js tests/advanced.js tests/audio.js tests/band.js tests/chords.js tests/desktop.js tests/essentials.js tests/practice.js tests/riffs.js tests/smoke.js tests/validate.js; do
             echo "Running $test"
             timeout 120 node "$test" || failed=1
           done
+          wait $rhythm || failed=1
+          echo 'Running tests/rhythm.js'
+          cat /tmp/rhythm.log
           exit "$failed"

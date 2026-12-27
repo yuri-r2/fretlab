@@ -40,7 +40,7 @@ const fail = []; const ok = (c, m) => { if (!c) fail.push(m); };
   ok((await p.evaluate(() => [...document.querySelectorAll('#rEx .label')].map(x => x.textContent).join())) === 'Featured studies,More rhythm', 'Rhythm splits essentials from the rest');
   await p.goto('file://' + tmp + '?c#today'); await p.waitForTimeout(300);
   const t = await p.evaluate(() => ({ up: [...document.querySelectorAll('#upNext [data-openex]')].map(x => x.dataset.openex), grp: [...document.querySelectorAll('#rtFocus optgroup')].map(g => g.label).join() }));
-  ok(t.up[0] === d.ids[1] && t.up.every(id => d.ids.includes(id)), 'Today lists open essentials up next: ' + t.up);
+  ok(t.up[0] === d.ids[2] && t.up.every(id => d.ids.includes(id)), 'Today lists open essentials after the featured one: ' + t.up);
   ok(t.grp === 'Featured studies,Everything else', 'focus picker groups essentials first');
   await p.goto('file://' + tmp + '?d#voicings'); await p.waitForTimeout(300);
   ok((await p.locator('#chordRoot option').count()) === 13 && (await p.locator('#chordGrid .chord-card').count()) > 0, 'Chord Shapes opens the independent root-based reference');

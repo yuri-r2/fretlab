@@ -5,7 +5,7 @@ const assert=require('node:assert/strict');
 const {pathToFileURL}=require('node:url');
 const tmp=path.join(os.tmpdir(),'pocket-fluency.html');
 const source=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8')
-  .replace('/* ---------- boot ---------- */','window.course={NECK,OPEN,S,P,autoBlocks,neckDemo,exStat,exDraw,exFeedback,exOpen,exPause};');
+  .replace('/* ---------- boot ---------- */','const hits=[],actual=pluck;pluck=(...args)=>{hits.push(args[0]);return actual(...args);};window.course={hits,NECK,OPEN,S,P,autoBlocks,neckDemo,exStat,exDraw,exFeedback,exOpen,exPause,exStart};');
 fs.writeFileSync(tmp,source);
 (async()=>{
   const b=await chromium.launch();
@@ -47,7 +47,7 @@ fs.writeFileSync(tmp,source);
       for(const minutes of [5,10,15,20,45,90]){
         S.ui.planMinutes=minutes;
         const plan=autoBlocks();
-        check(plan.reduce((a,x)=>a+x.m,0)===minutes&&plan.at(-1).recall&&plan.every(x=>x.ex==='neck_octaves'),'session '+minutes);
+        check(plan.reduce((a,x)=>a+x.m,0)===minutes&&plan.at(-1).recall&&plan.at(-1).ex===plan[0].ex&&plan.at(-1).step===plan[0].step&&plan.every(x=>x.ex.startsWith('neck_')&&x.m>0&&x.m<=6),'session '+minutes);
       }
       return {total,problems};
     });
@@ -62,10 +62,21 @@ fs.writeFileSync(tmp,source);
     await p.click('[data-demo=neck_shimmer]');
     await p.click('[data-neck=neck_shimmer][data-version="2"]');
     assert.equal(await p.evaluate(()=>course.neckDemo.bus),null);
+    const tab=await p.locator('#pCanvas').boundingBox();
+    assert.ok(tab.y+tab.height<=900,'study fits in a laptop viewport');
     await p.check('#pRecall');
     assert.equal(await p.isVisible('#pBoard'),false);
     assert.equal(await p.isChecked('#pGuide'),false);
     assert.equal(await p.isChecked('#pHarmony'),true);
+    const audio=await p.evaluate(()=>{
+      const a=course;
+      a.S.ui.exopts.count=false;
+      a.hits.length=0;a.exStart();
+      const hits=a.hits.splice(0);
+      a.exPause();
+      return hits;
+    });
+    assert.deepEqual(audio,await p.evaluate(()=>course.P.ev[0].harmony),'only backing pitches play in recall');
     await p.click('#pListen');
     assert.ok(await p.isVisible('#pBoard'));
     await p.click('#pPlay');
@@ -75,7 +86,7 @@ fs.writeFileSync(tmp,source);
     await p.selectOption('#pKey','5');
     await p.evaluate(()=>{const a=course;a.P.bpm=a.P.ex.steps[2].goal;a.exFeedback('clean');a.exFeedback('clean');});
     await p.click('#pBack');
-    assert.match(await p.innerText('#neckCount'),/1 \/ 24/);
+    assert.match(await p.innerText('#neckCount'),/1 of 24/);
     await p.click('.tab[data-tab=progress]');
     assert.match(await p.innerText('#neckProgress'),/F 1\/3/);
     for(const width of [360,390,768,1280]){
