@@ -866,7 +866,10 @@ select,input[type=number],input[type=text]{border-color:transparent;background:v
   .neck-player #pCat{display:none}
   .neck-player #pFocusPick,.neck-player #pSkip,.neck-player #pFav{padding-inline:4px}
   .neck-player .practice-stage{gap:9px}
-  .neck-player .steps button{padding:7px 9px}
+  .neck-player .steps button{padding:7px 9px;min-width:44px;min-height:44px;justify-content:center;background:var(--surface-2)}
+  .neck-player .steps button[aria-pressed=true]{background:var(--ink)}
+  .neck-player .steps button[aria-pressed=false] span{display:none}
+  .neck-player .steps button[aria-pressed=true]{flex:1 1 auto;min-width:0;max-width:none}
   .neck-player .practice-instruction b{display:none}
   .neck-player .tab-bar-nav .chip{min-height:40px}
 }
@@ -1005,7 +1008,7 @@ select,input[type=number],input[type=text]{border-color:transparent;background:v
   <details class="card">
     <summary>How practice works</summary>
     <ul class="method small">
-      <li><b>New material in one block, review mixed together.</b> Today's plan gives one new exercise step a solid block of repetition, then mixes short reviews of different skills. In studies with clarinetists, mixing exercises held up better than repeating one at a time when players were tested later, even though most players preferred blocked practice (<a href="https://digitalcommons.georgiasouthern.edu/music-facpubs/2" target="_blank" rel="noopener">Stambaugh, 2011</a>; <a href="https://www.frontiersin.org/articles/10.3389/fpsyg.2016.01251/full" target="_blank" rel="noopener">Carter and Grahn, 2016</a>). Results depend on the task: <a href="https://journals.sagepub.com/doi/full/10.1177/00224294231222801" target="_blank" rel="noopener">Mathias and Goldman, 2025</a> found better retention with blocked practice of difficult violin excerpts. Use focused repetition for an unfamiliar task and manageable contrasts as it becomes comfortable.</li>
+      <li><b>New material in one block, review mixed together.</b> The fretboard plan starts with any due reviews, rotates through variations and finishes by returning to the opening phrase with fret numbers hidden. In studies with clarinetists, mixing exercises held up better than repeating one at a time when players were tested later, even though most players preferred blocked practice (<a href="https://digitalcommons.georgiasouthern.edu/music-facpubs/2" target="_blank" rel="noopener">Stambaugh, 2011</a>; <a href="https://www.frontiersin.org/articles/10.3389/fpsyg.2016.01251/full" target="_blank" rel="noopener">Carter and Grahn, 2016</a>). Results depend on the task: <a href="https://journals.sagepub.com/doi/full/10.1177/00224294231222801" target="_blank" rel="noopener">Mathias and Goldman, 2025</a> found better retention with blocked practice of difficult violin excerpts. Use focused repetition for an unfamiliar task and manageable contrasts as it becomes comfortable.</li>
       <li><b>Clean runs, not just more runs.</b> In a study of advanced pianists, total practice time and repetitions didn't predict next-day performance. The best players fixed errors on the spot, changed tempo on purpose and repeated a passage until it stayed right (<a href="https://cml.music.utexas.edu/research/music-teaching-and-learning" target="_blank" rel="noopener">Duke, Simmons and Cash, 2009</a>). The two-clean-run rule and slowdown of about 10% are practical defaults inspired by this approach, rather than experimentally established thresholds. In technical steps, the tempo rises after two clean runs, and "Practice" lets you loop just the bar that breaks, then put it back into the whole step.</li>
       <li><b>Listen before you play.</b> Musicians who heard a model before practicing improved more during practice and overnight (<a href="https://scholars.ttu.edu/en/publications/effects-of-model-performances-on-music-skill-acquisition-and-over-5" target="_blank" rel="noopener">Cash and colleagues</a>). New steps suggest one "Listen first" pass.</li>
       <li><b>Spaced, cold reviews.</b> How you play during practice is a poor guide to what you'll keep (<a href="https://pubmed.ncbi.nlm.nih.gov/25910388/" target="_blank" rel="noopener">Soderstrom and Bjork, 2015</a>). Finished steps and passed units come back after 1, 3, 7, 16 and 35 days, with a first-play check before listening or rehearsal. Prepared attempts return tomorrow. These day intervals are practical defaults, rather than a validated guitar-specific schedule. Spacing reviews out helps long-term memory, and the best gap grows the longer you want to remember something (<a href="https://pubmed.ncbi.nlm.nih.gov/19076480/" target="_blank" rel="noopener">Cepeda et al., 2008</a>). Recalling from memory also beats re-reading (<a href="https://applied-science-cisdev.sites.olt.ubc.ca/files/2018/06/retrieval-and-spacing.pdf" target="_blank" rel="noopener">Karpicke and Roediger</a>).</li>
@@ -3323,6 +3326,14 @@ function exStart(preview = false) {
   P.running = true; P.lastIdx = -2;
   P.timer = setInterval(exSched, 25); exSched(); exDrone(); wakeSync();
   P.frame = requestAnimationFrame(exFrame); renderExTransport();
+  if(isEss(P.ex.id)&&innerWidth<1100){
+    requestAnimationFrame(()=>{
+      if(!playerVisible()||!P.running)return;
+      const score=$('#pCanvas').getBoundingClientRect(),controls=$('.practice-stage .ptrans').getBoundingClientRect();
+      const top=$('.tabs').getBoundingClientRect().bottom+6;
+      if(score.bottom>innerHeight||score.top<top)window.scrollBy(0,Math.max(controls.top-top,score.bottom-innerHeight+10));
+    });
+  }
   practiceRemember();
 }
 function exPause() {

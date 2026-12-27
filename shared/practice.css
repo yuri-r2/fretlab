@@ -847,7 +847,10 @@ select,input[type=number],input[type=text]{border-color:transparent;background:v
   .neck-player #pCat{display:none}
   .neck-player #pFocusPick,.neck-player #pSkip,.neck-player #pFav{padding-inline:4px}
   .neck-player .practice-stage{gap:9px}
-  .neck-player .steps button{padding:7px 9px}
+  .neck-player .steps button{padding:7px 9px;min-width:44px;min-height:44px;justify-content:center;background:var(--surface-2)}
+  .neck-player .steps button[aria-pressed=true]{background:var(--ink)}
+  .neck-player .steps button[aria-pressed=false] span{display:none}
+  .neck-player .steps button[aria-pressed=true]{flex:1 1 auto;min-width:0;max-width:none}
   .neck-player .practice-instruction b{display:none}
   .neck-player .tab-bar-nav .chip{min-height:40px}
 }

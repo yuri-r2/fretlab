@@ -1981,6 +1981,14 @@ function exStart(preview = false) {
   P.running = true; P.lastIdx = -2;
   P.timer = setInterval(exSched, 25); exSched(); exDrone(); wakeSync();
   P.frame = requestAnimationFrame(exFrame); renderExTransport();
+  if(isEss(P.ex.id)&&innerWidth<1100){
+    requestAnimationFrame(()=>{
+      if(!playerVisible()||!P.running)return;
+      const score=$('#pCanvas').getBoundingClientRect(),controls=$('.practice-stage .ptrans').getBoundingClientRect();
+      const top=$('.tabs').getBoundingClientRect().bottom+6;
+      if(score.bottom>innerHeight||score.top<top)window.scrollBy(0,Math.max(controls.top-top,score.bottom-innerHeight+10));
+    });
+  }
   practiceRemember();
 }
 function exPause() {

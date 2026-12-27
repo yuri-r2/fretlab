@@ -96,6 +96,13 @@ fs.writeFileSync(tmp,source);
         assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false,tab+' overflows at '+width);
       }
     }
+    await p.setViewportSize({width:390,height:844});
+    await p.click('.tab[data-tab=learn]');
+    await p.click('[data-neck=neck_shimmer][data-version="2"]');
+    await p.click('#pPlay');
+    await p.waitForFunction(()=>document.querySelector('#pCanvas').getBoundingClientRect().bottom<=innerHeight,null,{timeout:3000});
+    assert.ok(await p.evaluate(()=>document.querySelector('#pCanvas').getBoundingClientRect().top>document.querySelector('.tabs').getBoundingClientRect().bottom),'notation clears the sticky tabs on a phone');
+    await p.click('#pPlay');
     assert.deepEqual(errors,[]);
     console.log('24 parts in 12 keys, interval geometry, downbeats, transfers, backing, recall and responsive routes\nOK');
   }finally{await b.close();fs.unlinkSync(tmp);}

@@ -116,7 +116,7 @@ Install Playwright and Chromium, then run all thirteen suites including `node te
 
 ## Other tools
 
-- **Today**: a time-budgeted plan with a chosen focus, due reviews, a lesson when time allows, and an application using the same material; fixed routines (Quick 15, Deep 45 and Riff writer 20); and a reflection that greets you next session. Practice statistics and the 7-day chart are in Progress.
+- **Today** gives you a study to preview and play. Its timed fretboard plan revisits due parts, cycles through variations in blocks of up to six minutes and returns to the opening line with frets hidden. Quick covers octaves, unisons and slides. Deep moves from sixths to a chorus. Riff writer keeps the open-ended writing challenges.
 - **Metronome**: click, wood, beep or drum beats, swing, tap tempo, time signatures, accents, speed trainer, gap trainer and tempo log
 - **Fretboard trainer**: find the note, name the note, intervals, find them all, and a progress map
 - **Ear trainer**: scale degrees in a key, intervals and chord types
