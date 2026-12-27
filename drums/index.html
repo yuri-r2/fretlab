@@ -112,6 +112,7 @@
     <div class="stat"><div><div class="v" id="stTotal">0</div><div class="k">hours all time</div></div></div>
   </div>
   <div class="card stack"><h3>Last 7 days</h3><svg id="weekChart" class="weekchart" viewBox="0 0 320 150" width="100%" role="img" aria-label="Minutes practiced over the last seven days"></svg></div>
+  <div id="neckProgress" class="card stack"></div>
   <div id="bandProgress" class="card stack" hidden></div>
   <div class="card stack"><h3>Practice history</h3><div id="progressHistory" class="stack"></div></div>
 </section>
@@ -120,21 +121,22 @@
 <section class="view" id="view-today">
   <div class="vhead">
     <div class="stack" style="gap:4px"><span class="label" id="todayDate">Today</span><h2>Guitar practice</h2></div>
-    <p class="muted small">Choose your time and focus. Your session connects reviews, focused practice and a musical application. Each block opens the right material; move on when you are ready.</p>
+    <div id="guitarSetup"></div>
   </div>
-  <div id="guitarSetup"></div>
+  <div class="card neck-hero" id="neckToday" hidden></div>
   <div class="card practice-resume" id="practiceResume" hidden></div>
   <div class="grid">
     <div class="card stack">
-      <div class="row" style="justify-content:space-between"><h3>Routine</h3><span class="small muted" id="rtDone"></span></div>
+      <div class="row" style="justify-content:space-between"><h3>Timed practice</h3><span class="small muted" id="rtDone"></span></div>
+      <div class="row"><button class="btn primary big" id="rtStart" type="button">Start my session</button><span class="small muted" id="rtHint"></span></div>
       <div class="row"><label class="f"><span>Time today (minutes)</span><input id="rtMinutes" type="number" min="5" max="90" step="1"></label><label class="f" style="flex:1;min-width:160px"><span>My focus</span><select id="rtFocus"></select></label></div>
       <div class="seg" id="rtSeg"></div>
-      <div class="row"><button class="btn primary big" id="rtStart" type="button">Start my session</button><span class="small muted" id="rtHint"></span></div>
+
       <details id="rtPreview"><summary>Preview session plan</summary><ul class="blocks" id="rtBlocks"></ul></details>
       <div id="jBox" class="stack" style="gap:6px"></div>
     </div>
     <div class="card stack">
-      <h3>Continue learning</h3>
+      <h3>Theory &amp; reviews</h3>
       <div id="continueLearn" class="stack"></div>
       <div id="dueBox" class="stack" style="gap:8px"></div>
     </div>
@@ -144,7 +146,7 @@
       <div id="upNext"></div>
     </div>
     <div class="card stack">
-      <h3>Focus next</h3>
+      <h3>Practice tools</h3>
       <div id="weakList"></div>
     </div>
   </div>
@@ -168,9 +170,13 @@
 <!-- LEARN -->
 <section class="view" id="view-learn" hidden>
   <div id="lnPath" class="stack" style="gap:16px">
-    <div class="vhead"><div class="stack" style="gap:4px"><span class="label">Guitar learning path</span><h2>Fretboard mastery</h2></div><p class="muted small">Nine units that build on each other, from naming every note to voicings for writing your own riffs. Each unit has short lessons with diagrams, a 10-question check (8 to pass, with an explanation after every answer, and a couple of questions from earlier units), and the drills and exercises that make it automatic. Passed units come back as short mixed reviews, spaced further apart each time you get them right.</p></div>
-    <div id="lnReview"></div>
-    <ol class="path" id="lnUnits"></ol>
+    <div class="vhead"><div class="stack"><span class="label" id="neckCount"></span><h2>Fretboard fluency</h2></div>
+      <p class="muted">Listen to a four-bar part, then choose a version to play. Try it with the fret numbers hidden once you know the line.</p></div>
+    <div id="neckPath"></div>
+    <details class="card" id="theoryShelf"><summary>Theory reference &amp; quizzes</summary>
+      <div id="lnReview"></div>
+      <ol class="path" id="lnUnits"></ol>
+    </details>
   </div>
   <div id="lnUnit" class="stack" hidden>
     <div class="row" style="justify-content:space-between"><button class="btn" id="lnBack" type="button">← All units</button><span class="small muted" id="lnUnitNo"></span></div>
@@ -202,7 +208,7 @@
 <!-- EXERCISES -->
 <section class="view" id="view-exercises" hidden>
   <div id="exLib" class="stack" style="gap:16px">
-    <div class="vhead"><div class="stack" style="gap:4px"><span class="label">Play along</span><h2>Exercises</h2></div><p class="muted small">Workouts for knowing the neck in any key, connecting it with technique and chord tones, and turning it into riffs, plus a play-along for every voicing. Scale workouts live under Library → <button class="linkbtn" type="button" data-go="explorer">Scales</button>, bundled with each scale. Each one shows exactly what to play, note by note, in time. Most work in any key: pick one, or let it move up a 4th every loop until you've played it in all 12. Rate every run and the tempo climbs toward the goal.</p></div>
+    <div class="vhead"><div class="stack" style="gap:4px"><span class="label">Play along</span><h2>Exercises</h2></div><p class="muted small">Play a four-bar study in any key or search by technique, chord, scale or title.</p></div>
     <label class="f catalog-search"><span>Find an exercise</span><input type="search" id="exSearch" maxlength="120" placeholder="Search a technique, chord or skill…" autocomplete="off"></label>
     <div id="exRecent" class="stack" style="gap:14px"></div>
     <div id="exList" class="stack" style="gap:18px"></div>
@@ -236,15 +242,18 @@
               <label class="chip" title="Count four beats, then start from the beginning of the selected beat"><input type="checkbox" id="pCount"> Count-in</label>
               <label class="chip"><input type="checkbox" id="pClick"> Click</label>
               <label class="chip" id="pGuideChip"><input type="checkbox" id="pGuide"> Notes</label>
+              <label class="chip" id="pHarmonyChip" hidden><input type="checkbox" id="pHarmony"> Backing chords</label>
               <label class="chip" title="Speed up 4 bpm every loop"><input type="checkbox" id="pLadder"> +4 bpm / loop</label>
               <label class="chip" id="pKeyCycleChip" title="Move up a 4th every loop to play through all 12 keys"><input type="checkbox" id="pKeyCycle"> New key / loop</label>
             </div>
             <div class="pctl-row" role="group" aria-label="Display"><span class="pctl-lab">Show</span>
               <div class="seg pseg" id="pLabSeg"><button type="button" data-v="finger">None</button><button type="button" data-v="degree">Degrees</button><button type="button" data-v="chord">Chord tones</button><button type="button" data-v="note">Notes</button></div>
               <select id="pLab" hidden aria-hidden="true" tabindex="-1"><option value="finger">None</option><option value="degree">Scale degrees</option><option value="chord">Chord tones</option><option value="note">Note names</option></select>
+              <label class="chip" id="pRecallChip" hidden><input type="checkbox" id="pRecall"> Hide frets</label>
               <label class="chip" title="Small finger numbers next to each note"><input type="checkbox" id="pFingers" aria-describedby="pFingerHint"> Show fingers</label>
             </div>
           </div>
+          <p class="small" id="pRecallHint" hidden>Play the note names on the strings shown. Listen first reveals the tab for one pass.</p>
           <div class="tab-bar-nav"><span class="small muted">Bars</span><div class="bar-strip" id="pBars" role="group" aria-label="Jump to a bar"></div></div>
           <div class="hw"><canvas id="pCanvas" tabindex="0" aria-describedby="pTabHint pSelection" role="img" aria-label="Exercise tab. Click a note to start there. Drag to select notes. Scroll horizontally to move through the exercise."></canvas><div class="tab-scroll"><input type="range" id="pScroll" min="0" max="4" step="0.01" value="0" aria-label="Tab view position"></div></div>
           <div class="tab-navigation small muted"><span id="pTabHint">Click to position · drag to select · Space play / pause</span><span class="row" style="gap:6px;align-items:center"><span id="pPosition"></span><button class="btn sm" id="pPrev" type="button" aria-label="Previous note" title="Previous note (left arrow)">◀</button><button class="btn sm" id="pNext" type="button" aria-label="Next note" title="Next note (right arrow)">▶</button></span></div>

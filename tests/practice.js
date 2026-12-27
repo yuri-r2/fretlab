@@ -17,6 +17,7 @@ fs.writeFileSync(tmp, source);
     const start = await page.locator('#rtStart').boundingBox();
     assert.ok(start && start.y + start.height <= 844, 'session action is visible without scrolling on a phone');
     await page.click('.tab[data-tab="learn"]');
+    await page.click('#theoryShelf summary');
     await page.click('[data-unit="u4"]');
     await page.click('#lnNext');
     const lesson = await page.locator('#lnCardTitle').textContent();

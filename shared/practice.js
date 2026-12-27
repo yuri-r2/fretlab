@@ -44,7 +44,7 @@ const DEF = {
   band: { bass: {setup:'fingers',noteNames:false,checks:{},passages:{},study:'bass-release',guide:true,tempo:{},best:{},mix:'both',click:false}, drums: {setup:'kit',checks:{},passages:{},study:'drum-inversions',guide:true,tempo:{},best:{},mix:'both',click:false} },
   riffs: [], repertoire: { saved: [] }, ex: {}, exskip: [], learn: {},
   routines: {}, rtPick: 'auto', journal: {}, exlog: [], exfav: [], practice: { resume: null, spots: [] },
-  ui: { instrument:'guitar', riffLibrary: { query: '', genre: 'all', tuning: 'standard', saved: false }, exQuery: '', exMore: false, chordRef: { group: 'open', openRoot: 'all', genre: 'all', labels: 'finger', extras: false }, voBrowser: { family: 'all', style: 'all', query: '', saved: false, labels: 'degree' }, planMinutes: 0, focusEx: '', voKey: 0, fmode: 'find', emode: 'deg', xkey: 9, xscale: 'minPent', xlab: 'notes', xchord: true, xpos: 0, tuning: 0, tmode: 'pluck', tnmode: 'auto', exid: '', exlabels: 'finger', exopts: { fingers: true, loop: true, count: true, guide: true, click: true, ladder: false, keycycle: false } }
+  ui: { instrument:'guitar', riffLibrary: { query: '', genre: 'all', tuning: 'standard', saved: false }, exQuery: '', exMore: false, chordRef: { group: 'open', openRoot: 'all', genre: 'all', labels: 'finger', extras: false }, voBrowser: { family: 'all', style: 'all', query: '', saved: false, labels: 'degree' }, planMinutes: 0, focusEx: '', voKey: 0, fmode: 'find', emode: 'deg', xkey: 9, xscale: 'minPent', xlab: 'notes', xchord: true, xpos: 0, tuning: 0, tmode: 'pluck', tnmode: 'auto', exid: '', exlabels: 'finger', exopts: { fingers: true, loop: true, count: true, guide: true, backing: true, click: true, ladder: false, keycycle: false } }
 };
 function merge(def, src) {
   if (Array.isArray(def)) return Array.isArray(src) ? src : JSON.parse(JSON.stringify(def));
@@ -1367,28 +1367,206 @@ function pedalFor(k, f) {
   c.sort((a, b) => Math.abs(a[1] - f) - Math.abs(b[1] - f)); return nt(c[0][0], c[0][1], 1);
 }
 const EXCATS = ['Fretboard fluency', 'Arpeggios and chords', 'Technique', 'Riff building'];
-/* ---------- featured studies ---------- */
-const ESSENTIALS = [
-  {"id":"adv_pedals","why":"Keep open strings ringing while the harmony changes underneath."},
-  {"id":"adv_inner","why":"Hold the outer notes still and make one inner voice change the mood."},
-  {"id":"adv_motif","why":"Develop a small melodic idea across changing harmony."},
-  {"id":"adv_displace","why":"Hear a three-note cell move across the bar without losing 4/4."},
-  {"id":"v_emo_facgce","why":"Explore an alternate tuning through overlapping voices and a two-bar answer."},
-  {"id":"adv_quartal","why":"Hear stacked fourths acquire new colors against a fixed bass."},
-  {"id":"v_gaze_bloom","why":"Shape a melody inside a sustained drone instead of changing every note."},
-  {"id":"rh_odd","why":"Make asymmetric groups feel like a phrase you could sing."},
-  {"id":"v_emo_maj9","why":"Turn a sliding extended voicing into a clear top-note melody."},
-  {"id":"v_alt_5add9","why":"Use ninths and register to give a heavy riff a different identity."},
-  {"id":"rh_echo","why":"Make the spaces between notes part of the rhythmic pattern."},
-  {"id":"twofive","why":"Connect chord changes with guide tones and controlled tension."}
+/* ---------- fretboard songs and studies ---------- */
+// Each bar carries its own harmony. The player and the path previews read the same events.
+const NECK_PAIRS = ['Move a riff', 'Connect positions', 'Build chord melodies', 'Play the changes'];
+const neckMod = n => (n % 12 + 12) % 12;
+const neckFret = (s, pc, low = 1) => low + neckMod(pc - OPEN[s] - low);
+const neckHit = (notes, d, x = '') => ({n:[notes].flat(), d, x});
+function neckBar(root, minor, hits) {
+  const chord = nn(root) + (minor ? 'm' : '');
+  const bass = 36 + neckMod(root - 36);
+  return hits.map((hit,i) => ({
+    ...hit, chord, harmony:i ? null : [bass,bass+7,bass+(minor?15:16)],
+    n:hit.n.map(n=>({...n,lab:IVL[neckMod(OPEN[n.s]+n.f-root)]}))
+  }));
+}
+function neckScore(bars) {
+  const score=seq(bars.flat(),1,'none');
+  return {ev:score.ev,L:score.len};
+}
+const minorLoop = [[0,true],[8,false],[3,false],[10,false]];
+const majorLoop = [[0,false],[7,false],[9,true],[5,false]];
+function octaveHook(k,v) {
+  return neckScore(minorLoop.map(([offset,m],i)=>{
+    const root=k+offset,s=[[5,5,4,5],[4,3,3,4],[5,4,3,2]][v][i];
+    const f=neckFret(s,root,1), a=nt(s,f,1), b=nt(s-2,f+(s<4?3:2),s<4?4:3);
+    const pair=[a,b], h=neckHit;
+    return neckBar(root,m,[
+      [h(a,1),h(b,.5),h(pair,1.5),h(b,1)],
+      [h(pair,1.5),h(a,.5),h(b,1),h(pair,1)],
+      [h(pair,.75),h(a,.25,'PM'),h(b,.5),h(pair,1),h(a,.5,'PM'),h(b,1)]
+    ][v]);
+  }));
+}
+function twinHook(k,v) {
+  // Both positions sound at the exact same register, including the B-string adjustment.
+  const base=56+neckMod(k-56), h=neckHit;
+  return neckScore([0,0,0,0].map((_,i)=>{
+    const s=v===0?3:v===1?2:[3,2,3,2][i];
+    const note=iv=>{const str=iv<5?s:s-1;return nt(str,base+iv-OPEN[str]);};
+    const hit=(iv,d)=>h(note(iv),d);
+    return neckBar(k,true,i<2
+      ? [hit(0,1),hit(3,.5),hit(5,.5),hit(7,1.5),hit(5,.5)]
+      : [hit(3,.5),hit(0,1),hit(5,.5),hit(3,.5),hit(0,1.5)]);
+  }));
+}
+function pentSlide(k,v) {
+  const s=v===0?2:1, f=neckFret(s,k), h=neckHit;
+  const pick=(iv,d,slide=false)=>{
+    const upper=iv>=7, str=upper?s-1:s;
+    return h(nt(str,OPEN[s]+f+iv-OPEN[str]),d,slide?'/':'');
+  };
+  const a=[pick(0,1),pick(3,.5),pick(5,.5,true),pick(7,1.5),pick(5,.5)];
+  const b=[pick(7,.5),pick(10,1),pick(12,.5,true),pick(10,.5),pick(7,1.5)];
+  const c=[pick(12,1.5),pick(10,.5,true),pick(7,.5),pick(5,.5),pick(3,1,true)];
+  const d=[pick(5,.5),pick(3,.5,true),pick(0,1),pick(3,.5),pick(0,1.5)];
+  return neckScore([a,v?b:d,v===2?c:a,d].map((line,i)=>neckBar(k+(i===1||i===2?3:0),i===0||i===3,line)));
+}
+function sixthHook(k,v) {
+  const top=v===1?1:0, base=neckFret(top,k), h=neckHit;
+  const pair=i=>{
+    const a=base+MAJ[i], b=OPEN[top]+base+MAJ[i+2]-12-OPEN[top+2];
+    return [nt(top+2,b),nt(top,a)];
+  };
+  return neckScore([[0,1,2],[3,2,1],[4,3,2],[1,2,0]].map(([i,j,l],bar)=>{
+    const [a,b,c]=[i,j,l].map(pair);
+    return neckBar(k+[0,5,9,0][bar],bar===2,v===2
+      ? [h(a[0],.5),h(a[1],1),h(b,.5),h(c[0],.5),h(c[1],.5),h(c,1)]
+      : [h(a,1.5),h(b,.5),h(c,2)]);
+  }));
+}
+// Close three-part voicings in pitch order. Choose by actual motion across all voices.
+function neckGrips(root,m,s) {
+  const pitches=[0,m?3:4,7], out=[];
+  for(let f=1;f<=18;f++){
+    const low=OPEN[s]+f, inv=pitches.indexOf(neckMod(low-root));
+    if(inv<0)continue;
+    const grip=[0,1,2].map(j=>nt(s-j,low+neckMod(pitches[(inv+j)%3]-pitches[inv])-OPEN[s-j]));
+    if(grip.every(n=>n.f>=1&&n.f<=18))out.push(grip);
+  }
+  return out;
+}
+function neckChanges(k,s,progression,anchor) {
+  let prior=[anchor,anchor,anchor];
+  return progression.map(([offset,m])=>{
+    const cost=grip=>grip.reduce((a,n,i)=>a+Math.abs(n.f-prior[i]),0);
+    const grip=neckGrips(k+offset,m,s).sort((a,b)=>cost(a)-cost(b))[0];
+    prior=grip.map(n=>n.f);
+    return grip;
+  });
+}
+function inversionHook(k,v) {
+  const s=v===1?3:2, h=neckHit, grips=neckGrips(k,false,s);
+  const start=Math.max(0,Math.min(grips.length-3,grips.findIndex(g=>g[0].f>=4)));
+  return neckScore([0,1,2,1].map((which,i)=>{
+    const g=grips[start+which], [a,b,c]=g;
+    return neckBar(k,false,v===2
+      ? [h(c,.5),h(b,.5),h(a,.5),h([b,c],1),h(a,.5),h(g,1)]
+      : [h(a,.5),h(b,.5),h(c,1),h(g,2)]);
+  }));
+}
+function shimmerHook(k,v) {
+  // I – vi – IV – Vsus4 resolving to V. Preserve the tonic as the highest voice until the resolution.
+  const s=v===1?1:0, f=neckFret(s,k,3), high=OPEN[s]+f, h=neckHit;
+  return neckScore([[0,false,-8,-5],[9,true,-8,-3],[5,false,-7,-3],[7,false,-10,-5]].map(([off,m,x,y],i)=>{
+    const a=nt(s+2,high+x-OPEN[s+2]),b=nt(s+1,high+y-OPEN[s+1]),c=nt(s,f),end=nt(s,f-(i===3?1:0));
+    const ring=(n,hold)=>({...n,hold});
+    const bar=neckBar(k+off,m,v===2
+      ? [h([a,c],.75),h(b,.25),h(c,.5),h(a,.5),h(b,.5),h([a,end],1),h(b,.5)]
+      : [h(ring(a,2),.5),h(ring(b,1.5),.5),h(c,1),h([a,b,end],2)]);
+    if(i===3)bar.forEach((e,j)=>{if(j<(v===2?5:3))e.chord+='sus4';});
+    // Keep the backing third out of the suspension.
+    if(i===3)bar[0].harmony.pop();
+    return bar;
+  }));
+}
+function targetHook(k,v) {
+  const h=neckHit, s=v===1?3:2, grips=neckChanges(k,s,majorLoop,v===1?9:5);
+  return neckScore(majorLoop.map(([off,m],i)=>{
+    const g=grips[i], find=iv=>g.find(n=>neckMod(OPEN[n.s]+n.f-k-off)===iv);
+    const t=find(m?3:4), r=find(0), p=find(7);
+    const next=grips[(i+1)%4], [nOff,nMin]=majorLoop[(i+1)%4];
+    const dest=next.find(n=>neckMod(OPEN[n.s]+n.f-k-nOff)===(nMin?3:4));
+    const approach=nt(dest.s,dest.f+(dest.f>1?-1:1));
+    return neckBar(k+off,m,v===2
+      ? [h(t,1.5),h(p,.5),h(r,.5),h(t,1),h(approach,.5)]
+      : [h(t,1.5),h(r,.5),h(p,1),h(t,1)]);
+  }));
+}
+function chorusHook(k,v) {
+  const h=neckHit, progression=[[0,true],[3,false],[10,false],[8,false]];
+  const a=neckChanges(k,3,progression,6), b=neckChanges(k,2,progression,10);
+  return neckScore(progression.map(([off,m],i)=>{
+    const g=(v===1||v===2&&i%2?b:a)[i], [lo,mid,hi]=g;
+    const s=4, f=neckFret(s,k+off,Math.min(7,Math.max(1,lo.f-6))), octave=[nt(s,f,1),nt(s-2,f+2,3)];
+    return neckBar(k+off,m,[
+      [h(g,1.5),h(mid,.5),h(hi,1),h([lo,mid],1)],
+      [h([lo,hi],1),h(mid,.5),h(hi,.5),h(g,1.5),h(hi,.5)],
+      [h(octave,1.5),h(lo,.5),h(hi,.5),h(mid,.5),h([lo,hi],1)]
+    ][v]);
+  }));
+}
+function neckStudy(id,title,why,tip,key0,minor,labels,unit,build,steps) {
+  return {id:'neck_'+id,cat:'Fretboard fluency',title,about:why,tip,key0,keyed:minor?'min':'maj',labels,unit,
+    steps:steps.map(([n,d,bpm,listen],i)=>({
+      n,d,bpm,goal:bpm+10,listen,criteria:listen+' Play two steady loops at the goal, including the jump back to bar one.',
+      build:k=>build(k,i)
+    }))};
+}
+const NECK = [
+  neckStudy('octaves','Octaves with a backbeat','Carry a bass line up the neck and turn it into a punchy octave riff.',
+    'Fret the lower note first. Brush the middle string with your index finger to silence it. Across the B string, reach one fret farther.',9,true,'note','u2',octaveHook,[
+    ['Bass and answer','Play the low root on beat one. Answer it an octave higher, then hit both together on the “and” of two.',72,'The two notes should fuse into one strong attack.'],
+    ['Higher roots','Start with the octave pair. Move the bass part onto the A and D strings and let the higher note cut through.',76,'Keep the offbeat bass pickup short and clear.'],
+    ['Across all six','Climb one string pair per bar. Mute the two short bass hits and let the octave stabs ring.',80,'The last high note should drop cleanly into the opening bass note.']]),
+  neckStudy('twins','One hook, two positions','Move a minor riff to another string set without changing a single pitch.',
+    'Compare the first notes on D and G. The G to B crossing changes the shape by one fret. Listen for the brighter attack on thinner strings.',9,true,'note','u3',twinHook,[
+    ['Thick strings','Play the question twice on D and G. Let the long note lean into the answer in bars three and four.',76,'Both repetitions should have the same accent.'],
+    ['Thin strings','Play those exact pitches on G and B. Compare the first two bars with the first version.',76,'Keep the melody identical as its tone changes.'],
+    ['Trade places','Switch positions every bar. Look at the next starting fret while the long note rings.',82,'Make the position change hard to hear.']]),
+  neckStudy('slides','Slide out of the box','Connect minor pentatonic positions with a slide that carries the melody.',
+    'Pick before each slide. Keep the fingertip down and arrive at the new fret on the written beat.',9,true,'degree','u5',pentSlide,[
+    ['Short answer','Slide from the flat third to the fourth on G. Let the fifth hang on B before answering down low.',70,'The destination should sound on time without a second pick attack.'],
+    ['Reach the octave','Start on B. Climb to the high root in bar two, then bring the opening phrase back.',74,'Give the upper root a clear arrival.'],
+    ['Long descent','Connect the high answer to the low root through two descending slides in bar three.',80,'Keep the descent as loud as the climb.']]),
+  neckStudy('sixths','A melody in sixths','Give a single-note line a second voice, with a string of space between them.',
+    'Pinch the two strings with pick and middle finger or thumb and index. The gap alternates between eight and nine semitones.',7,false,'degree','u6',sixthHook,[
+    ['Top line','Play G and high e together. Follow the upper melody and let the last pair in each bar ring for two beats.',68,'Both notes should begin together.'],
+    ['Middle strings','Move the same contour to D and B. Watch where the fingers line up and where they split.',72,'Keep the unused G string silent.'],
+    ['Roll and pinch','Separate the two voices on beats one and three. Bring them together on the offbeat and the last beat.',76,'Keep the top line audible through every pinch.']]),
+  neckStudy('inversions','Three views of one chord','Climb through three triad inversions and make the highest note sing.',
+    'Use Chord tones to track the root as it changes strings. Release pressure between shapes so the shift stays quiet.',0,false,'chord','u7',inversionHook,[
+    ['Top three','Pick low to high, then hit all three together. Move up twice and come back one shape.',70,'The top voice should change while the harmony stays still.'],
+    ['Middle three','Play the same idea on D, G and B. Find the root in each shape before you move.',74,'Let every chord ring evenly for two beats.'],
+    ['Reverse the roll','Lead with the top note. Answer the descending roll with two notes on the “and” of two.',80,'The syncopated answer should stand out from the roll.']]),
+  neckStudy('shimmer','A ringing note over moving chords','Keep a high note floating above four chords, then resolve it by a half step.',
+    'Let the upper finger stay put until the last chord changes from suspended to major. Lift the lower fingers only as the harmony moves.',2,false,'chord','u9',shimmerHook,[
+    ['High pedal','Let the picked notes overlap. Pinch the full grip on beat three and listen for the final half-step drop.',66,'The top note should stay at the same pitch until the final pinch.'],
+    ['Warmer register','Rebuild the line with the B string on top. Keep the D and G strings ringing under it.',70,'The inner voices should change without cutting the top note short.'],
+    ['Broken accents','Pinch the outside voices, catch the middle note late on beat one, then bring the pair back on the “and” of three.',74,'Keep the short pickup lighter than the opening pinch.']]),
+  neckStudy('thirds','Land on the third','Make a lead line follow the chords by hitting each new third on beat one.',
+    'The third tells you when the progression turns minor. Leave the backing chords on and mute Notes to hear how your line fits.',7,false,'chord','u8',targetHook,[
+    ['Outline the change','Start each bar on 3 or b3, visit the root and fifth, then return to the third.',70,'The minor third in bar three should sound settled against the backing.'],
+    ['New register','Track the same four targets on the middle strings. Let the first note breathe before the two shorter notes.',74,'Keep the four downbeats equally strong.'],
+    ['Approach tones','Catch the next third from one fret away on the “and” of four. Loop bars three and four to hear the turn.',80,'Each brief clash should resolve exactly on the next downbeat.']]),
+  neckStudy('chorus','Turn a riff into a chorus','Alternate octave punches and ringing triads across two registers.',
+    'Learn bars one and two as a pair. Keep your eyes on the next landing fret during the long opening hit of each bar.',4,true,'chord','u4',chorusHook,[
+    ['Low guitar','Play a short chord part on D, G and B. Echo the middle note on the “and” of two, then lift out the melody.',74,'Keep the chord change clear without making the inner notes disappear.'],
+    ['High guitar','Play the second guitar part on G, B and high e. Start with a pinch and let the full chord bloom on beat three.',78,'Give the high note a voice of its own.'],
+    ['Both parts','Punch the root in octaves, then jump to a broken triad. Alternate the low and high guitar parts every bar.',82,'The octave attack and the answer should sound like two players in time.']])
 ];
+const ESSENTIALS = NECK.map((e,i)=>{
+  e.lvl=['Groove','Movement','Harmony','Lead & rhythm'][Math.floor(i/2)];
+  return {id:e.id,why:e.about};
+});
 const ESS_IX = Object.fromEntries(ESSENTIALS.map((x, i) => [x.id, i]));
 function isEss(id) { return Object.prototype.hasOwnProperty.call(ESS_IX, id); }
 function essList() { return ESSENTIALS.map(x => ({ ...x, e: EX.find(e => e.id === x.id) })).filter(x => x.e && !exSkipped(x.id)); }
 function exComplete(e) { const st = exStat(e.id); return e.steps.every((_, i) => st.done[i]); }
 function exSkipped(id) { return S.exskip.includes(id); }
 function essNext() { return essList().find(x => !exComplete(x.e) && !exSkipped(x.id)) || null; }
-const EX = [
+const EX = [...NECK,
   { id: 'pentall', cat: 'Positions and scales', title: 'Minor pentatonic: all five boxes', keyed: 'min', key0: 9, labels: 'degree', lvl: 'Intermediate', about: 'Link the five pentatonic boxes until the whole neck feels like one scale. Works in any key.', tip: 'Shift on the string where the boxes overlap. Watch the scale-degree labels: know where every root (1) and b3 is.', steps: [
     { n: 'Boxes 1 and 2', d: 'Up box 1, down box 2, in 8th notes.', bpm: 70, goal: 130, build: k => pad(seq(pentBox(k, 0).concat(rev(pentBox(k, 1))), 0.5)) },
     { n: 'Boxes 2 and 3', d: 'Up box 2, down box 3.', bpm: 70, goal: 130, build: k => pad(seq(pentBox(k, 1).concat(rev(pentBox(k, 2))), 0.5)) },
@@ -1611,8 +1789,9 @@ function renderRhythm() {
   if (P.ex && P.host === 'rhythm' && !$('#exPlayer').hidden) { renderExPlayer(); return; }
   $('#rMain').hidden = false; const pl = $('#exPlayer'); if (pl.parentElement === $('#view-rhythm')) pl.hidden = true;
   const sec = (lab, xs) => xs.length ? `<div class="stack" style="gap:8px"><span class="label">${lab}</span><div class="excards">${xs.map(exCard).join('')}</div></div>` : '';
+  const featuredRhythm=e=>['rh_odd','rh_echo'].includes(e.id);
   const rhythm = EX.filter(e=>e.cat === 'Rhythm' && !exSkipped(e.id));
-  $('#rEx').innerHTML = sec('Featured studies', rhythm.filter(e => isEss(e.id)).sort((a, b) => ESS_IX[a.id] - ESS_IX[b.id])) + sec('More rhythm', rhythm.filter(e => !isEss(e.id)));
+  $('#rEx').innerHTML = sec('Featured studies', rhythm.filter(featuredRhythm)) + sec('More rhythm', rhythm.filter(e => !featuredRhythm(e)));
 }
 
 /* ---------- guided exercises: player ---------- */
@@ -1684,11 +1863,11 @@ function exOpen(id, step, origin) {
   const host = exHostOf(e); P.host = host; P.ex = null;
   if (curTab !== host) switchTab(host);
   P.ex = e; S.ui.exid = id;
-  P.labels = e.labels || 'finger';
+  P.recall=false; P.labels = e.labels || 'finger';
   exLoad(step == null ? nextStep(e) : step);
   const hostEl = $('#view-' + host); if ($('#exPlayer').parentElement !== hostEl) hostEl.appendChild($('#exPlayer'));
   $('#exLib').hidden = host === 'exercises'; $('#xMain').hidden = host === 'explorer'; $('#rMain').hidden = host === 'rhythm';
-  $('#pBack').textContent = P.origin === 'voicings' ? '← Back to chord shape' : P.origin === 'learn' ? '← Back to lesson' : P.origin === 'today' ? '← Back to Today' : P.origin === 'progress' ? '← Back to progress' : P.origin === 'library' ? '← Library' : P.origin === 'exercises' ? '← All exercises' : host === 'explorer' ? `← ${scName(e.scale)}` : host === 'rhythm' ? '← Rhythm' : '← All exercises';
+  $('#pBack').textContent = P.origin === 'voicings' ? '← Back to chord shape' : P.origin === 'learn' ? (LN.unit?'← Back to lesson':'← Fretboard fluency') : P.origin === 'today' ? '← Back to Today' : P.origin === 'progress' ? '← Back to progress' : P.origin === 'library' ? '← Library' : P.origin === 'exercises' ? '← All exercises' : host === 'explorer' ? `← ${scName(e.scale)}` : host === 'rhythm' ? '← Rhythm' : '← All exercises';
   $('#exPlayer').hidden = false; $('#libraryNav').hidden = true;
   renderExPlayer();
   window.scrollTo({ top: 0 });
@@ -1717,11 +1896,11 @@ function exGrip(notes, name) {
   strings.forEach(n=>{f[5-n.s]=n.f;fingers[5-n.s]=n.fg || 0;});
   return {name:name || 'Fretting shape',f,fingers};
 }
-function exWithGrips(events) {
+function exWithGrips(events,splitBars=false) {
   const ev = []; let previous = '', gripAt = -1;
   for (let start=0;start<events.length;) {
     const name=events[start].chord; let end=start+1;
-    if(name)while(end<events.length && events[end].chord===name && !(events[end].n.length>1 && !events[end].mute && !events[end].air))end++;
+    if(name)while(end<events.length && (!splitBars || events[end].t%4!==0) && events[end].chord===name && !(events[end].n.length>1 && !events[end].mute && !events[end].air))end++;
     const inferred=exGrip(events.slice(start,end).filter(e=>!e.air&&!e.mute).flatMap(e=>e.n),name);
     for(let i=start;i<end;i++) {
       const e=events[i],authored=e.grip && (e.n.length<2 || e.n.every(n=>e.grip.f[5-n.s]===n.f));
@@ -1735,7 +1914,7 @@ function exWithGrips(events) {
 }
 function exData(keyPc) {
   const sd = P.ex.steps[P.step], b = sd.build(keyPc), bar = sd.bar || 4;
-  const ev = exWithGrips(b.ev), L = b.L;
+  const ev = exWithGrips(b.ev,isEss(P.ex.id)), L = b.L;
   const tk = sd.tuning || P.ex.tuning || 'std';
   let gap = 1; for (let k = 1; k < ev.length; k++) { const g = ev[k].t - ev[k - 1].t; if (g > 1e-6 && g < gap) gap = g; }
   const frets = ev.flatMap(x => x.n.map(n => n.f)), nz = frets.filter(f => f > 0);
@@ -1924,7 +2103,7 @@ function practiceExercise(x) { return x && EX.find(e => e.id === x.id && !exSkip
 function practiceContext() {
   if (!P.ex) return null;
   const pos=clamp(P.running ? exPos() % P.L : P.viewPos,0,P.L);
-  return { id:P.ex.id, step:P.step, key:P.ex.keyed ? P.keyPc : null, bpm:P.bpm, range:P.range?.slice()||null, pos, end:pos>=exBounds()[1], labels:P.labels, t:Date.now() };
+  return { id:P.ex.id, step:P.step, key:P.ex.keyed ? P.keyPc : null, bpm:P.bpm, range:P.range?.slice()||null, pos, end:pos>=exBounds()[1], labels:P.labels, recall:P.recall, t:Date.now() };
 }
 function practiceRemember() {
   if (!P.ex || !playerVisible() || exSkipped(P.ex.id)) return;
@@ -1937,7 +2116,7 @@ function practiceDescription(x, e) {
 function practiceRestore(context) {
   const x = context && {...context, spot:context.spot?.slice() || null}, e = practiceExercise(x); if (!e) return;
   if (e.keyed && Number.isInteger(x.key)) exStat(e.id).key = clamp(x.key,0,11);
-  exOpen(e.id,x.step);
+  exOpen(e.id,x.step); P.recall=!!x.recall&&isEss(e.id);
   let pos=x.pos||0;
   if (x.range?.length===2)exSetSelection(x.range);
   else if (x.spot && x.spot.every(Number.isInteger) && x.spot[0] >= 0 && x.spot[1] >= x.spot[0] && (x.spot[1] + 1) * P.bar <= P.L) {exSetSelection([x.spot[0]*P.bar,(x.spot[1]+1)*P.bar]);pos+=x.spot[0]*P.bar;}
@@ -1978,7 +2157,8 @@ function exSched() {
     while (seg.i < d.ev.length && d.ev[seg.i].t < to - 1e-6) {
       const e = d.ev[seg.i], tt = seg.startT + swingT(e.t,d.swing) * spb;
       if (tt > hz) break;
-      if (tt >= c.currentTime - 0.03 && (P.preview || (S.ui.exopts.guide && !d.click))) { const played=d.range?{...e,d:Math.min(e.d,to-e.t)}:e; exPlayEv(played, tt, spb, P.bus, d.tun); if (d.echo && !e.air) exPlayEv(played, tt + d.echo * spb, spb, echoBus(), d.tun); }
+      if(tt>=c.currentTime-.03 && S.ui.exopts.backing && e.harmony)neckBacking(e,tt,spb,P.bus,Math.min(4,to-e.t));
+      if (tt >= c.currentTime - 0.03 && (P.preview || (S.ui.exopts.guide && !P.recall && !d.click))) { const played=d.range?{...e,d:Math.min(e.d,to-e.t)}:e; exPlayEv(played, tt, spb, P.bus, d.tun); if (d.echo && !e.air) exPlayEv(played, tt + d.echo * spb, spb, echoBus(), d.tun); }
       seg.i++;
     }
     while (seg.cb < to - 1e-6) {
@@ -2057,6 +2237,10 @@ function exStepNote(dir) {
 }
 function exLabel(n, data = P) { const pc = (data.tun[n.s] + n.f) % 12; if (P.labels === 'chord') return n.lab || nn(pc); if (P.labels === 'note' || (P.labels === 'degree' && !P.ex.keyed)) return nn(pc); if (P.labels === 'degree') return IVL[(pc - data.keyPc + 12) % 12]; return ''; }
 function exBoard(idx, preview) {
+  if(P.recall&&!P.preview){
+    $('#pCanvas').setAttribute('aria-label','Recall by string and pitch. '+P.ev[idx].n.map(n=>SLONG[n.s]+' string, '+nn(pcOf(n.s,n.f))).join(', '));
+    return;
+  }
   const map = new Map(); const key = n => n.s + ',' + n.f;
   P.ev.forEach(e => e.n.forEach(n => { if (!map.has(key(n))) map.set(key(n), { s: n.s, f: n.f, k: 'dim', l: '' }); }));
   if(P.range){const first=P.ev.findIndex(e=>e.t>=P.range[0]),last=P.ev.findLastIndex(e=>e.t<P.range[1]);if(first<0||last<first)preview=true;else{if(idx<first)preview=true;idx=clamp(idx,first,last);}}
@@ -2136,7 +2320,7 @@ function drawTabGrip(g, move, x, color) {
 function exDraw(pos) {
   const cv = $('#pCanvas'); if (!cv || !P.ev.length || $('#exPlayer').hidden) return;
   const playPos=pos;pos=P.tabView??pos;
-  const hasGrips=P.ev.some(e=>e.grip); cv.classList.toggle('has-chords',hasGrips);
+  const recall=P.recall&&!P.preview,hasGrips=!recall&&P.ev.some(e=>e.grip); cv.classList.toggle('has-chords',hasGrips);
   const dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight; if (!W || !H) return;
   if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
   const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -2208,12 +2392,12 @@ function exDraw(pos) {
       g.globalAlpha = past ? 0.32 : 1;
       const prev = data.ev[(idx - 1 + data.ev.length) % data.ev.length];
       const chordMark=e.chord && (opening || prev.chord !== e.chord || (Math.abs(e.t % P.bar) < 1e-6 && P.L > 2 * P.bar));
-      if(chordMark || e.grip && (opening || e.gripStart)) {
-        const activeGrip=segment.current && curK===0 && e.grip && e.gripAt===data.ev[curIdx]?.gripAt;
+      if(chordMark || !recall && e.grip && (opening || e.gripStart)) {
+        const activeGrip=!recall && segment.current && curK===0 && e.grip && e.gripAt===data.ev[curIdx]?.gripAt;
         if(!activeGrip || x>=left+24) {
           g.globalAlpha=activeGrip ? 1 : past ? .32 : 1;
           g.fillStyle=cur || activeGrip ? C.warn : C.ink;g.font='600 13px '+DISP;g.textAlign='center';if(e.chord)g.fillText(e.chord,x,12);
-          if(e.grip)drawTabGrip(g,e.grip,x,cur || activeGrip ? C.warn : C.ink);
+          if(!recall&&e.grip)drawTabGrip(g,e.grip,x,cur || activeGrip ? C.warn : C.ink);
           if(activeGrip)currentGripVisible=true;
         }
         g.globalAlpha=past ? .32 : 1;
@@ -2231,13 +2415,13 @@ function exDraw(pos) {
         if (e.x === 'PM') { g.font = '600 10.5px ' + SANS; g.fillText('PM', x, 30+extra); }
       } else {
         e.n.forEach(n => {
-          const y = top + n.s * sh, txt = String(n.f), w = txt.length > 1 ? 24 : 19;
+          const y = top + n.s * sh, txt = recall ? nn(pcOf(n.s,n.f)) : String(n.f), w = txt.length > 1 ? 24 : 19;
           rrect(g, x - w / 2, y - 10, w, 20, 6); g.fillStyle = cur ? C.warn : C.bg; g.fill();
           g.lineWidth = 1.5; g.strokeStyle = cur ? C.warn : C.ink; g.stroke();
           g.fillStyle = cur ? C.onSem : C.ink; g.font = '600 12px ' + MONO; g.textAlign = 'center'; g.fillText(txt, x, y + 0.5);
-          const sub = P.labels === 'finger' ? '' : exLabel(n,data);
+          const sub = P.labels === 'finger' || (recall&&P.labels==='note') ? '' : exLabel(n,data);
           if (sub) { g.font = '500 11px ' + SANS; g.textAlign = 'left'; g.lineWidth = 3; g.strokeStyle = C.bg; g.strokeText(sub, x + w / 2 + 3, y + 8); g.fillStyle = cur ? C.warn : C.muted; g.fillText(sub, x + w / 2 + 3, y + 8); }
-          if (S.ui.exopts.fingers && n.f > 0 && n.fg >= 1 && n.fg <= 4) {
+          if (!recall && S.ui.exopts.fingers && n.f > 0 && n.fg >= 1 && n.fg <= 4) {
             g.font = '600 11px ' + SANS; g.textAlign = 'right';
             g.lineWidth = 3; g.strokeStyle = C.bg; g.strokeText(String(n.fg), x - w / 2 - 5, y - 5);
             g.fillStyle = cur ? C.warn : C.accent; g.fillText(String(n.fg), x - w / 2 - 5, y - 5);
@@ -2250,7 +2434,7 @@ function exDraw(pos) {
       g.globalAlpha = 1;
     });
   }
-  const currentGrip=curK===0 && P.ev[curIdx]?.grip;
+  const currentGrip=!recall&&curK===0 && P.ev[curIdx]?.grip;
   if(currentGrip && !currentGripVisible) {
     g.fillStyle=C.bg;g.fillRect(left-2,0,70,82);
     g.fillStyle=C.warn;g.font='600 13px '+DISP;g.textAlign='center';if(P.ev[curIdx].chord)g.fillText(P.ev[curIdx].chord,left+24,12);
@@ -2353,14 +2537,14 @@ function renderExLib() {
   const query = S.ui.exQuery.toLowerCase().trim();
   if ($('#exSearch').value !== S.ui.exQuery) $('#exSearch').value = S.ui.exQuery;
   $('#exRecent').hidden = !!query;
-  const hit = e => !query || [e.title, e.about, e.cat, isEss(e.id) ? 'featured study ' + ESSENTIALS[ESS_IX[e.id]].why : ''].join(' ').toLowerCase().includes(query);
+  const hit = e => !query || [e.title, e.about, e.cat, ...e.steps.map(s=>s.n), isEss(e.id) ? 'featured study ' + ESSENTIALS[ESS_IX[e.id]].why : ''].join(' ').toLowerCase().includes(query);
   const cats = skip => [...new Set(EX.map(e=>e.cat))].map(cat => {
     const items = EX.filter(e => e.cat === cat && !exSkipped(e.id) && hit(e) && !(skip && isEss(e.id))).sort((a, b) => isEss(b.id) - isEss(a.id)); if (!items.length) return '';
     return `<div class="stack" style="gap:8px"><span class="label">${esc(cat)}</span><div class="excards">${items.map(exCard).join('')}</div></div>`;
   }).join('');
   if (!query) {
-    const ess = essList(), done = ess.filter(x => exComplete(x.e)).length, rest = EX.filter(e => EXCATS.includes(e.cat) && !exSkipped(e.id) && !isEss(e.id)).length;
-    $('#exList').innerHTML = `<div class="stack" style="gap:8px"><div class="row" style="justify-content:space-between;align-items:baseline"><span class="label">Advanced studies: explore a sound</span><span class="small muted">${done} of ${ess.length} complete</span></div><p class="small muted" style="margin:0">${ess.length} studies for alternative, Midwest emo and shoegaze: discover a sound, isolate the challenge, then develop a phrase. Start anywhere; familiar technique and scale workouts remain below.</p><div class="excards">${ess.map(x => exCard(x.e)).join('')}</div></div>` +
+    const ess = essList(), done = ess.filter(x => exComplete(x.e)).length, rest = EX.filter(e => !exSkipped(e.id) && !isEss(e.id)).length;
+    $('#exList').innerHTML = `<div class="stack" style="gap:8px"><div class="row" style="justify-content:space-between;align-items:baseline"><span class="label">Fretboard fluency</span><span class="small muted">${done} of ${ess.length} complete</span></div><p class="small muted" style="margin:0">Choose a riff, chord part or lead line. Each has three versions. Use Learn to hear them before you play.</p><div class="excards">${ess.map(x => exCard(x.e)).join('')}</div></div>` +
       `<details class="more" id="exMore"${S.ui.exMore ? ' open' : ''}><summary>All studies &amp; foundations (${rest})</summary><div class="stack" style="gap:18px;margin-top:14px">${cats(true)}</div></details>`;
     return;
   }
@@ -2381,7 +2565,16 @@ function renderExTransport() {
   $('#pListen').textContent = P.running && P.preview ? 'Pause' : 'Listen first';
   $('#pRestart').title=P.range?'Return to the beginning of the selection':'Return to the beginning of this step';
   $('#pFingers').checked = !!S.ui.exopts.fingers;
-  $('#pFingerHint').hidden = !S.ui.exopts.fingers;
+  const study=P.ex&&isEss(P.ex.id),hidden=P.recall&&!P.preview;
+  $('#pHarmonyChip').hidden=$('#pRecallChip').hidden=!study;
+  $('#pHarmony').checked=S.ui.exopts.backing;
+  $('#pRecall').checked=!!P.recall;
+  $('#pRecallHint').hidden=!hidden;
+  $('#pBoard').parentElement.hidden=!!hidden;
+  $('#pFingers').disabled=!!hidden;
+  $('#pGuide').disabled=!!(P.click||P.recall);
+  $('#pGuide').checked=!P.recall&&S.ui.exopts.guide;
+  $('#pFingerHint').hidden = hidden || !S.ui.exopts.fingers;
   $('#pFingerHint').innerHTML = P.ev.some(e => e.n.some(n => n.fg)) ? fingerLegend() + '<span class="finger-reading">Small numbers = fingers · large tab numbers = frets</span>' : 'No finger suggestions for this step. Tab numbers show frets.';
   if(P.ex&&!P.running)exDraw(P.viewPos);
   renderMini();
@@ -2471,7 +2664,7 @@ function exFeedback(kind) {
       else if (n >= 2) {
         st.done[i] = true; st.streak[i] = 0; st.rev = st.rev || {}; st.rev[i] = { k: 0, due: dayAdd(1) };
         if (!last) { toast(`Step ${i + 1} locked in. Step ${i + 2} is next, or keep going here: two more clean runs push it past the goal.`); $('#pNextStep').hidden = false; }
-        else toast(`${P.ex.title}: every step complete. Each one comes back for spaced cold checks.`);
+        else toast(exComplete(P.ex)?'Study complete. Try another key or choose your next study.':'Part complete. Try an unfinished part next.');
       } else toast('Clean at goal tempo. One more clean run in a row locks it in.');
     } else if (n >= 2) { const nb = Math.min(sd.goal, was + 5); st.streak[i] = 0; exReanchor(nb); toast(`Two clean runs in a row at ${was}. Moving up to ${nb} bpm.`); }
     else toast(`Clean at ${was} bpm. One more clean run in a row and the tempo goes up.`);
@@ -2761,7 +2954,7 @@ const UNITS = [
     quiz: () => rep10([[qChordIn3, 2], [qProg, 2], [qBorrow, 2], [qQuality, 2], [qGuide, 2]]),
     practice: [{ l: 'Exercise: triad progressions', d: 'I–vi–IV–V and I–V–vi–IV, voice-led.', ex: 'triads', a: () => openEx('triads', 4) }, { l: 'Exercise: CAGED arpeggios with maj7', d: 'The maj7 sound in all five shapes.', ex: 'cagedarp', a: () => openEx('cagedarp', 4) }, { l: 'Exercise: diatonic 7th arpeggios', d: 'All seven chords in one position.', ex: 'dia7', a: () => openEx('dia7') }, { l: 'Exercise: ii–V–I and guide tones', d: 'Arpeggios, then the guide-tone line.', ex: 'twofive', a: () => openEx('twofive') }, { l: 'Voicings', d: 'Real riff shapes built from these chords.', a: () => switchTab('voicings') }] }
 ];
-const EX_UNIT = { nps3: 'u6', seqs: 'u6', dia7: 'u8', twofive: 'u8', sweeps: 'u7', pentall: 'u5', legato: 'u5', octaves: 'u2', majcaged: 'u6', onestring: 'u6', dstops: 'u6', cagedarp: 'u4', triads: 'u7', cycle4: 'u1', notemap: 'u2' };
+const EX_UNIT = { ...Object.fromEntries(NECK.map(e=>[e.id,e.unit])), nps3: 'u6', seqs: 'u6', dia7: 'u8', twofive: 'u8', sweeps: 'u7', pentall: 'u5', legato: 'u5', octaves: 'u2', majcaged: 'u6', onestring: 'u6', dstops: 'u6', cagedarp: 'u4', triads: 'u7', cycle4: 'u1', notemap: 'u2' };
 
 /* ---------- learn path: UI ---------- */
 const LN = { unit: null, card: 0, tab: 'lesson' };
@@ -2796,17 +2989,18 @@ function openEx(id, step) { exOpen(id, step); }
 function presetFret(mode, strings, range, nat) { const o = S.fret.opts; o.strings = strings; o.range = range; o.nat = nat; save(); switchTab('fretboard'); fSetMode(mode); }
 function legendHtml(items) { const col = { root: 'var(--root)', d3: 'var(--d3)', d5: 'var(--d5)', d7: 'var(--d7)', note: 'var(--surface)', dim: 'var(--wood-2)', hit: 'var(--good)' }; return items.map(([k, t]) => `<span><i style="background:${col[k]};${k === 'note' ? 'border:1.5px solid var(--ink)' : ''}"></i>${esc(t)}</span>`).join(''); }
 function renderPath() {
+  renderNeckPath();
   renderLnReview();
   const nu = nextUnit();
   $('#lnUnits').innerHTML = UNITS.map((u, i) => {
     const st = lnStat(u.id), cur = u === nu && !st.passed;
-    return `<li class="${st.passed ? 'done' : ''} ${cur ? 'cur' : ''}"><button type="button" class="pnode" data-unit="${u.id}"><span class="pnum">${st.passed ? '✓' : i + 1}</span><span class="ptext"><b>${esc(u.title)}</b><span class="small muted">${esc(u.sum)}</span><span class="small">${st.passed ? `Passed · best ${st.best}/10` : st.best ? `Best check ${st.best}/10 · 8 to pass` : cur ? 'Start here' : `${u.cards.length} lesson cards · 10-question check`}</span></span></button></li>`;
+    return `<li class="${st.passed ? 'done' : ''} ${cur ? 'cur' : ''}"><button type="button" class="pnode" data-unit="${u.id}"><span class="pnum">${st.passed ? '✓' : i + 1}</span><span class="ptext"><b>${esc(u.title)}</b><span class="small muted">${esc(u.sum)}</span><span class="small">${st.passed ? `Passed · best ${st.best}/10` : st.best ? `Best check ${st.best}/10 · 8 to pass` : cur ? 'Next theory unit' : `${u.cards.length} lesson cards · 10-question check`}</span></span></button></li>`;
   }).join('');
 }
 function openUnit(id, tab) {
   const u = UNITS.find(x => x.id === id); if (!u) return;
   const st = lnStat(id);
-  LN.unit = u; LN.card = clamp(st.lastCard ?? st.card, 0, u.cards.length - 1); $('#lnPath').hidden = true; $('#lnUnit').hidden = false;
+  stopNeckDemo(); LN.unit = u; LN.card = clamp(st.lastCard ?? st.card, 0, u.cards.length - 1); $('#lnPath').hidden = true; $('#lnUnit').hidden = false;
   setLnTab(tab || 'lesson'); window.scrollTo({ top: 0 });
 }
 function setLnTab(t) {
@@ -3408,23 +3602,124 @@ UNITS.push({ id: 'u9', title: 'Chord shapes for riffs', sum: 'Color tones, open-
   quiz: () => rep10([[qChordColor, 4], [qVoicingTone, 3], [qVPool, 3]]),
   practice: [{ l: 'Browse Chord Shapes', d: 'Compare chord types, shapes and inversions in any key.', a: () => switchTab('voicings') }, { l: 'Play along: major 7ths with open strings', d: 'Midwest emo twinkle and 7/8.', ex: 'v_emo_cmaj7', a: () => openEx('v_emo_cmaj7') }, { l: 'Play along: two-finger shape over open strings', d: 'Alternative chugs and strums.', ex: 'v_alt_emdrone', a: () => openEx('v_alt_emdrone') }, { l: 'Play along: A drone with a sliding shape', d: 'Shoegaze glide strums.', ex: 'v_gaze_bloom', a: () => openEx('v_gaze_bloom') }] });
 
+/* ---------- fretboard path ---------- */
+const neckDemo = { bus:null, button:null, timer:null, frame:null };
+function stopNeckDemo(){
+  const p=neckDemo;
+  if(!p.bus)return;
+  clearTimeout(p.timer);cancelAnimationFrame(p.frame);killBus(p.bus);
+  p.button.textContent='▶ Listen';p.button.setAttribute('aria-pressed','false');
+  p.bus=p.button=null;
+  if(curTab==='today')drawNeckPreview(0);
+}
+function neckBacking(e,t,spb,dest,beats){
+  if(!e.harmony)return;
+  e.harmony.forEach((pitch,i)=>pluck(pitch,t+.012*i,dest,i ? .21 : .31,Math.min(beats*spb,2.3)));
+}
+function previewNeck(button){
+  const same=neckDemo.button===button;stopNeckDemo();if(same)return;
+  const e=NECK.find(e=>e.id===button.dataset.demo);if(!e||exSkipped(e.id))return;
+  if(M.running)mStop();
+  ac();
+  const sd=e.steps[+button.dataset.version], score=sd.build(exStat(e.id).key??e.key0);
+  const p=neckDemo,spb=60/sd.bpm;
+  p.bus=bus();p.button=button;
+  button.textContent='■ Stop';button.setAttribute('aria-pressed','true');
+  const start=AU.ctx.currentTime+.12;
+  for(const hit of score.ev){
+    const t=start+hit.t*spb;
+    if(S.ui.exopts.backing)neckBacking(hit,t,spb,p.bus,4);
+    exPlayEv(hit,t,spb,p.bus,OPEN);
+  }
+  if(curTab==='today'){
+    let last=-1;
+    function follow(){
+      const bar=clamp(Math.floor((AU.ctx.currentTime-start)/spb/4),0,3);
+      if(bar!==last){drawNeckPreview(bar);last=bar;}
+      p.frame=requestAnimationFrame(follow);
+    }
+    follow();
+  }
+  p.timer=setTimeout(stopNeckDemo,(score.L*spb+.4)*1000);
+}
+function neckPlayButton(e,i){
+  return '<button type="button" class="btn neck-demo" aria-label="Preview '+esc(e.title)+'" aria-pressed="false" data-demo="'+e.id+'" data-version="'+i+'">▶ Listen</button>';
+}
+function neckInfo(e,i){
+  const k=exStat(e.id).key??e.key0, sd=e.steps[i], {ev}=sd.build(k);
+  return {ev, key:keyName(k,e), chords:ev.filter(n=>n.harmony).map(n=>n.chord), sd};
+}
+function drawNeckPreview(bar){
+  const target=$('#neckBoard');if(!target)return;
+  const info=neckInfo(NECK.find(e=>e.id===target.dataset.id),+target.dataset.version);
+  const notes=info.ev.filter(hit=>Math.floor(hit.t/4)===bar).flatMap(hit=>hit.n);
+  const markers=[...new Map(notes.map(n=>[cellKey(n.s,n.f),{s:n.s,f:n.f,k:n.lab==='1'?'chord':'note',l:nn(pcOf(n.s,n.f))}])).values()];
+  const lo=Math.min(...notes.map(n=>n.f)),hi=Math.max(...notes.map(n=>n.f)),from=Math.max(1,Math.min(15,lo-1));
+  const board=target.board||(target.board=makeBoard(target));
+  board.draw({from,to:Math.max(from+5,hi),markers});
+  $$('#neckBars button').forEach((b,i)=>b.setAttribute('aria-pressed',i===bar));
+}
+function renderNeckToday(){
+  stopNeckDemo();
+  const hero=$('#neckToday'),e=focusEx();
+  hero.hidden=!e||!isEss(e.id);
+  if(hero.hidden){hero.innerHTML='';return;}
+  const i=nextStep(e),{key,chords,sd}=neckInfo(e,i);
+  hero.innerHTML=`<div class="stack"><span class="label">Study ${ESS_IX[e.id]+1} · ${key} · ${sd.bpm} bpm</span>
+    <h2>${esc(e.title)}</h2><p>${esc(e.about)}</p>
+    <div class="row"><button class="btn primary" data-openex="${e.id}">Play study</button>${neckPlayButton(e,i)}</div>
+    <div><button class="linkbtn" data-neck-path>Browse studies →</button></div></div>
+    <div class="neck-example"><div id="neckBars" role="group" aria-label="Show the notes in a bar">${chords.map((c,j)=>`<button type="button" data-neck-bar="${j}" aria-label="Bar ${j+1}, ${c}"><small>${j+1}</small> ${c}</button>`).join('')}</div>
+    <div id="neckBoard" data-id="${e.id}" data-version="${i}"></div></div>`;
+  drawNeckPreview(0);
+}
+function renderNeckPath(){
+  stopNeckDemo();
+  const list=essList(), next=essNext(), count=list.reduce((n,{e})=>n+e.steps.filter((_,i)=>exStat(e.id).done[i]).length,0);
+  $('#neckCount').textContent=list.length?count+' / '+list.length*3+' parts in the selected keys':'All studies skipped';
+  $('#neckPath').innerHTML=NECK_PAIRS.map((title,group)=>{
+    const pair=list.filter(x=>Math.floor(ESS_IX[x.id]/2)===group);
+    if(!pair.length)return '';
+    return `<section class="neck-section"><h3>${title}</h3><div class="neck-pair">${pair.map(({e})=>{
+      const st=exStat(e.id), i=nextStep(e), info=neckInfo(e,i), ix=ESS_IX[e.id];
+      return `<article class="card stack neck-card">
+        <div class="row"><span class="label">0${ix+1} · ${info.key}</span>${next?.id===e.id?'<span class="tag ess">Up next</span>':''}${neckPlayButton(e,i)}</div>
+        <h3>${esc(e.title)}</h3><p class="muted">${esc(e.about)}</p>
+        <div class="neck-parts">${e.steps.map((s,j)=>`<button data-neck="${e.id}" data-version="${j}" type="button" class="${j===i&&!st.done[j]?'current':''}"><span>${st.done[j]?'✓':j+1}</span><b>${esc(s.n)}</b><small>${st.bpm[j]||s.bpm} bpm</small><span aria-hidden="true">›</span></button>`).join('')}</div>
+      </article>`;
+    }).join('')}</div></section>`;
+  }).join('')||'<button class="btn" data-show-skipped>Restore skipped studies</button>';
+}
+function renderNeckProgress(){
+  const list=essList();
+  $('#neckProgress').hidden=!list.length;
+  $('#neckProgress').innerHTML='<h3>Fretboard fluency</h3><p class="small muted">Completed parts in each key. Pick a study to return to its last key.</p>'+list.map(({e})=>{
+    const st=exStat(e.id), keys=Object.entries(st.contexts).filter(([,x])=>x.done.some(Boolean));
+    return `<button class="neck-progress" data-neck="${e.id}" data-version="${nextStep(e)}"><b>${esc(e.title)}</b><span>${keys.length?keys.map(([k,x])=>nn(+k)+' '+x.done.filter(Boolean).length+'/3').join(' · '):'Start in '+keyName(st.key??e.key0,e)} ›</span></button>`;
+  }).join('');
+}
+document.addEventListener('click',ev=>{
+  const b=ev.target.closest('button');if(!b)return;
+  if(b.hasAttribute('data-neck-path')){if(LN.unit)$('#lnBack').click();switchTab('learn');}
+  if(b.dataset.neck)exOpen(b.dataset.neck,+b.dataset.version,curTab);
+  if(b.dataset.demo)previewNeck(b);
+  if(b.dataset.neckBar){stopNeckDemo();drawNeckPreview(+b.dataset.neckBar);}
+});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stopNeckDemo();});
+
 /* ---------- routines ---------- */
 const ROUTINES = {
   auto: { n: "Today's plan", auto: true, blocks: [] },
   quick: { n: 'Quick · 15', blocks: [
-    { tool: 'exercises', ex: 'adv_inner', m: 4, t: 'One inner voice', d: 'Hold the outside notes and hear the inner line.' },
-    { tool: 'exercises', ex: 'adv_displace', m: 4, t: 'Move the accent', d: 'Keep four beats under the three-note cell.' },
-    { tool: 'exercises', ex: 'adv_motif', m: 5, t: 'Develop a phrase', d: 'Keep the motif; change its target and ending.' },
-    { tool: 'ear', m: 2, t: 'Ear training', d: 'Scale degrees. Sing it back first.', setup: () => { S.ui.emode = 'deg'; renderEar(); } } ] },
+    {tool:'exercises',ex:'neck_octaves',m:4,t:'Octave groove',d:'Lock the high answer to the bass.'},
+    {tool:'exercises',ex:'neck_twins',m:5,t:'Move the hook',d:'Match the pitches on two pairs of strings.'},
+    {tool:'exercises',ex:'neck_slides',m:6,t:'Slide into the next position',d:'Arrive on the beat without picking twice.'}] },
   deep: { n: 'Deep · 45', blocks: [
-    { tool:'exercises',ex:'legato',m:2,t:'Warm-up',d:'Relaxed hands and an even sound.' },
-    { tool:'exercises',ex:'adv_pedals',m:7,t:'Open-string colors',d:'Hear the tension, then keep the upper voice connected.' },
-    { tool:'exercises',ex:'adv_inner',m:7,t:'Moving inner voices',d:'Sing the moving note before playing it.' },
-    { tool:'exercises',ex:'adv_motif',m:7,t:'A motif through changes',d:'Keep the contour recognizable.' },
-    { tool:'exercises',ex:'adv_displace',m:6,t:'Rhythmic displacement',d:'Accents cross the bar; your foot stays in four.' },
-    { tool:'exercises',ex:'adv_quartal',m:6,t:'Fourth stacks over a drone',d:'Listen to the bass change the meaning.' },
-    { tool:'exercises',ex:'v_emo_facgce',step:3,m:5,t:'A phrase in another tuning',d:'Write a two-bar question and answer.' },
-    { tool:'ear',m:5,t:'Hear, sing, find',d:'Sing a phrase before finding it on the guitar.' } ] },
+    {tool:'exercises',ex:'neck_sixths',m:7,t:'Two voices',d:'Bring the upper voice forward.'},
+    {tool:'exercises',ex:'neck_inversions',m:8,t:'Triad inversions',d:'Track the root in each shape.'},
+    {tool:'exercises',ex:'neck_shimmer',m:8,t:'Hold a pedal tone',d:'Keep the top note ringing.'},
+    {tool:'exercises',ex:'neck_thirds',m:10,t:'Target the thirds',d:'Let the third settle over each change.'},
+    {tool:'exercises',ex:'neck_chorus',m:12,t:'Build the chorus',d:'Switch registers without dropping the beat.'}] },
   writer: { n: 'Riff writer · 20', blocks: [
     { tool: 'voicings', m: 3, t: 'Choose a voicing', d: 'Compare a few shapes in one key. Listen for the bass and top notes.' },
     { tool: 'exercises', ex: () => 'adv_inner', step: 1, m: 5, t: 'Play-along: move the shape', d: 'Two clean runs in a row, then try the variation.' },
@@ -3434,7 +3729,7 @@ const ROUTINES = {
 function focusEx() {
   const chosen = EX.find(e => e.id === S.ui.focusEx && !exSkipped(e.id)); if (chosen) return chosen;
   const open = EX.filter(e => !exSkipped(e.id) && e.id !== 'legato' && (!e.id.startsWith('sc_') || exStat(e.id).last) && e.steps.some((_, i) => !exStat(e.id).done[i]));
-  const recent = open.filter(e => exStat(e.id).last && dayDiff(exStat(e.id).last, dayKey()) <= 7).sort((a, b) => exStat(b.id).last.localeCompare(exStat(a.id).last));
+  const recent = open.filter(e => isEss(e.id) && exStat(e.id).last && dayDiff(exStat(e.id).last, dayKey()) <= 7).sort((a, b) => exStat(b.id).last.localeCompare(exStat(a.id).last));
   if (recent.length) return recent[0];
   const en = essNext(); if (en) return en.e;
   const advanced = open.find(e=>/advanced/i.test(e.lvl)); if(advanced)return advanced;
@@ -3443,6 +3738,15 @@ function focusEx() {
 }
 function autoBlocks() {
   const minutes = clamp(Math.round(S.ui.planMinutes || S.settings.goal), 5, 90), f = focusEx(), b = [];
+  if(f&&isEss(f.id)){
+    const step=nextStep(f),key=exStat(f.id).key??f.key0;
+    const reviews=exDueList().filter(x=>isEss(x.e.id)&&!(x.e===f&&x.i===step&&x.key===key)).slice(0,minutes>=20?2:minutes>=10?1:0);
+    reviews.forEach(x=>b.push({tool:'exercises',ex:x.e.id,step:x.i,key:x.key,m:2,t:'Review · '+x.e.title,d:'Try one pass without fret numbers.',recall:true}));
+    const left=minutes-2*reviews.length, finish=Math.max(1,Math.floor(left/3)),main={tool:'exercises',ex:f.id,step,key};
+    b.push({...main,m:left-finish,t:'Focus: '+f.title,d:f.steps[step].d});
+    b.push({...main,m:finish,t:'Play from memory',d:'Play the same line from note names. Reveal the tab if you get stuck.',recall:true});
+    return b;
+  }
   if (minutes >= 15 && !exSkipped('legato') && (!f || !f.tuning || f.tuning === 'std')) b.push({ tool: 'exercises', ex: 'legato', m: 2, t: 'Warm-up', d: 'Relaxed hands and an even sound. Save the review material for its first attempt.' });
   const due = exDueList().slice(0, minutes >= 20 ? 3 : minutes >= 10 ? 1 : 0);
   due.forEach(x => b.push({ tool: 'exercises', ex: x.e.id, step: x.i, key: x.key, m: 1, t: `Review: ${x.e.title}${x.key == null ? '' : ' · ' + keyName(x.key, x.e)}`, d: 'Try the first run before listening or rehearsing.' }));
@@ -3458,7 +3762,7 @@ function autoBlocks() {
   } else b.push({ tool: 'ear', m: spare, t: 'Hear and sing', d: 'Hear the scale degree, sing it back, then find it on your guitar.' });
   return b;
 }
-function rtBlocks(key) { const r = ROUTINES[key]; return r.auto ? autoBlocks() : r.blocks.filter(b => !exSkipped(typeof b.ex === 'function' ? b.ex() : b.ex)); }
+function rtBlocks(key) { const r = ROUTINES[key]; const blocks=r.auto ? autoBlocks() : r.blocks.filter(b => !exSkipped(typeof b.ex === 'function' ? b.ex() : b.ex)); return blocks.length?blocks:autoBlocks(); }
 const R = { key: null, idx: 0, rem: 0, running: false, paused: false };
 function routineStart() {
   const key = S.rtPick; R.key = key; R.blocks = rtBlocks(key); R.idx = 0; R.running = true; R.paused = false; R.waiting = false; routineBlock(); renderRoutine();
@@ -3469,13 +3773,14 @@ function routineBlock() {
   if (b.key != null && R.activeEx) exStat(R.activeEx).key = b.key;
   if (b.review) { openReview(); }
   else { switchTab(b.tool); if (R.activeEx) exOpen(R.activeEx, b.step, 'today'); if (b.tool === 'learn') { openUnit(nextUnit().id); R.unit = LN.unit.id; } }
+  if(b.recall&&R.activeEx)setNeckRecall(true);
   if (b.setup) b.setup(); R.player = null;
   toast(`${b.t}: ${b.d}`); renderPill();
 }
 function routineRemember() {
   if(!R.running || !R.activeEx || P.ex?.id !== R.activeEx || $('#exPlayer').hidden)return;
   const pos=P.running?exPos():P.viewPos;
-  R.player={id:P.ex.id,step:P.step,key:P.keyPc,pos,bpm:P.bpm,range:P.range?.slice()||null,labels:P.labels};
+  R.player={id:P.ex.id,step:P.step,key:P.keyPc,pos,bpm:P.bpm,range:P.range?.slice()||null,labels:P.labels,recall:P.recall};
 }
 function routineOpenCurrent() {
   if(!R.running)return;
@@ -3485,8 +3790,8 @@ function routineOpenCurrent() {
     else {
       const saved=R.player;
       if(saved && EX.find(e=>e.id===id)?.keyed)exStat(id).key=saved.key;
-      exOpen(id,saved?.step??b.step,'today');
-      if(saved){P.range=saved.range||null;exRebuild();P.bpm=saved.bpm;P.labels=saved.labels;exSeek(saved.pos);renderExPlayer();}
+      exOpen(id,saved?.step??b.step,'today');if(!saved&&b.recall)setNeckRecall(true);
+      if(saved){P.range=saved.range||null;exRebuild();P.bpm=saved.bpm;P.labels=saved.labels;P.recall=!!saved.recall;exSeek(saved.pos);renderExPlayer();}
     }
   } else if(b.review){if(LN.unit===REVIEW_UNIT)switchTab('learn');else openReview();}
   else if(b.tool==='learn' && R.unit && LN.unit?.id!==R.unit){switchTab('learn');openUnit(R.unit);}
@@ -3539,6 +3844,7 @@ function renderPill() {
   updateHdrH();
 }
 function renderRoutine() {
+  renderNeckToday();
   $('#rtMinutes').value = S.ui.planMinutes || S.settings.goal; $('#rtMinutes').disabled = R.running || S.rtPick !== 'auto';
   const fOpt = e => `<option value="${e.id}" ${e.id === S.ui.focusEx ? 'selected' : ''}>${esc(e.title)}</option>`;
   $('#rtFocus').innerHTML = '<option value="">Recommend a focus</option>' + `<optgroup label="Featured studies">${essList().map(x => fOpt(x.e)).join('')}</optgroup><optgroup label="Everything else">${EX.filter(e => !e.id.startsWith('sc_') && !exSkipped(e.id) && !isEss(e.id)).map(fOpt).join('')}</optgroup>`; $('#rtFocus').disabled = R.running || S.rtPick !== 'auto';
@@ -3599,11 +3905,11 @@ function openSkippedExercises() {
 function renderLibrary() {
   const ess = essList(), done = ess.filter(x => exComplete(x.e)).length, nx = essNext();
   const pill = x => `<button class="esspill${exComplete(x.e) ? ' done' : ''}${nx && nx.id === x.id ? ' next' : ''}" type="button" data-openex="${x.id}" title="${esc(x.e.title)}">${exComplete(x.e) ? '✓' : ESS_IX[x.id] + 1}</button>`;
-  $('#essCard').innerHTML = `<div class="row" style="justify-content:space-between;align-items:baseline"><h3>Explore &amp; develop</h3><span class="small muted">${done} complete · ${ess.length} studies</span></div>
-    <p class="small muted" style="margin:0">Studies for players who already know the usual shapes. Open-string colors, moving inner voices, melodic development and rhythmic displacement. Choose the sound that makes you want to play.</p>
+  $('#essCard').innerHTML = `<div class="row" style="justify-content:space-between;align-items:baseline"><h3>Fretboard fluency</h3><span class="small muted">${done} complete · ${ess.length} studies</span></div>
+    <p class="small muted" style="margin:0">Follow a riff across strings, connect positions and play through chord changes.</p>
     <div class="esspills">${ess.map(pill).join('')}</div>
     ${nx ? `<div class="weak"><div><div style="font-weight:500">Next: ${esc(nx.e.title)}</div><div class="small muted">${esc(nx.why)}</div></div><div class="ess-actions"><button class="btn primary" type="button" data-openex="${nx.id}">Practice</button><button class="btn sm" type="button" data-skipex="${nx.id}" aria-label="Too easy? Skip ${esc(nx.e.title)}" title="Move to Skipped exercises">Skip</button></div></div>` : ess.length ? '<p class="small">All available featured studies complete. Revisit them in another key, or build a new phrase from one sound.</p>' : '<p class="small">All featured studies are skipped. <button class="linkbtn" type="button" data-show-skipped>Open Skipped exercises</button> to restore one.</p>'}
-    <div><button class="btn" type="button" data-go="exercises">See all studies</button></div>`;
+    <div><button class="btn" type="button" data-go="exercises">See all studies</button> <button class="btn" type="button" data-neck-path>Listen in Learn</button></div>`;
   renderSkippedExercises(); renderPracticePlaces();
 }
 function renderToday() { if(!$('#guitarSetup').firstChild)$('#guitarSetup').innerHTML=studioSetup('guitar'); renderTodayStats(); renderRoutine(); renderWeak(); renderUpNext(); renderContinue(); renderPracticePlaces(); }
@@ -3754,7 +4060,7 @@ function switchTab(t, fromHash) {
   const part=studioOf(t), section=t.includes('/')?t.split('/')[1]:t;
   const dashboard=t.includes('/') && (PRIMARY_TABS.includes(section) || section==='tools');
   const primary=dashboard?section:(['bass','drums'].includes(t)?(BAND.includes(bandStudy(part))?'library':'learn'):LIBRARY_TABS.includes(t)?'library':section);
-  stopReference();
+  stopReference();stopNeckDemo();
   if(part!==S.ui.instrument){
     if(R.running && !R.waiting && !R.paused)routinePause();
     if(M.running)mStop();
@@ -3786,7 +4092,7 @@ function switchTab(t, fromHash) {
   renderHeaderStats();renderMini();
   $('.tab[aria-selected="true"]')?.scrollIntoView({block:'nearest',inline:'nearest'});
 }
-function renderProgress(){ $('#bandProgress').hidden=true;renderTodayStats();$('#progressHistory').appendChild($('#exHist'));$('#exHist').hidden=false;renderExHist(); }
+function renderProgress(){ renderNeckProgress(); $('#bandProgress').hidden=true;renderTodayStats();$('#progressHistory').appendChild($('#exHist'));$('#exHist').hidden=false;renderExHist(); }
 function refreshAll() { renderHeaderStats(); renderBpm(); switchTab(curTab, true); applySettingsUI(); }
 function updateHdrH() { const h = $('#top').offsetHeight; document.documentElement.style.setProperty('--hdr-h', h + 'px'); }
 
@@ -3985,7 +4291,7 @@ document.addEventListener('click',e=>{
   if(e.target.closest('#practiceResumeOpen'))practiceRestore(S.practice.resume);
 });
 function exBarCancel(){clearTimeout(P.barHold);P.barDrag=null;$$('#pBars .selecting').forEach(b=>b.classList.remove('selecting'));}
-$('#pBars').addEventListener('click',e=>{if(P.barSuppressClick)return;const b=e.target.closest('[data-bar]');if(b)exJumpBar(+b.dataset.bar,e.shiftKey);});
+$('#pBars').addEventListener('click',e=>{if(P.barSuppressClick&&e.detail)return;const b=e.target.closest('[data-bar]');if(b)exJumpBar(+b.dataset.bar,e.shiftKey);});
 $('#pBars').addEventListener('keydown',e=>{
   const b=e.target.closest('[data-bar]');if(!b)return;
   if(['ArrowLeft','ArrowRight','Home','End'].includes(e.key)){
@@ -4009,8 +4315,16 @@ $('#pBars').addEventListener('pointermove',e=>{
   if(!d.moved){d.moved=true;P.barSuppressClick=true;$('#pBars').setPointerCapture(e.pointerId);}
   const index=+b.dataset.bar;if(index===d.end&&P.range)return;d.end=index;P.barAnchor=d.start;exSetSelection(exTabBars(d.start,index));
 });
-function exBarEnd(){const moved=P.barDrag?.moved;exBarCancel();if(moved){P.barSuppressClick=true;setTimeout(()=>{P.barSuppressClick=false;},0);}}
-$('#pBars').addEventListener('pointerup',exBarEnd);
+function exBarEnd(){const moved=P.barDrag?.moved;exBarCancel();if(moved){P.barSuppressClick=true;setTimeout(()=>{P.barSuppressClick=false;},350);}}
+$('#pBars').addEventListener('pointerup',e=>{
+  const d=P.barDrag;
+  // A tap that stops touch scrolling may never generate a click.
+  if(d?.touch&&d.id===e.pointerId&&!d.moved&&Math.hypot(e.clientX-d.x,e.clientY-d.y)<9){
+    d.moved=true;
+    exJumpBar(d.start,false);
+  }
+  exBarEnd();
+});
 window.addEventListener('pointerup',exBarEnd);
 $('#pBars').addEventListener('pointercancel',exBarEnd);
 $('#pBars').addEventListener('lostpointercapture',exBarCancel);
@@ -4152,6 +4466,14 @@ $('#pBpmIn').addEventListener('blur', () => bpmDone(true));
 [['#pLoop', 'loop'], ['#pCount', 'count'], ['#pGuide', 'guide'], ['#pClick', 'click'], ['#pLadder', 'ladder']].forEach(([id, k]) => { $(id).onchange = e => { S.ui.exopts[k] = e.target.checked; save(); if (k === 'loop') { if (!S.ui.exopts.loop) { S.ui.exopts.keycycle = false; $('#pKeyCycle').checked = false; } if (P.running) { P.endBeat = !P.preview && S.ui.exopts.loop ? Infinity : exBounds()[1]; exReanchor(P.bpm); } save(); } renderExTransport(); exDraw(exPos()); }; });
 $('#pLabSeg').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (!b) return; const s = $('#pLab'); s.value = b.dataset.v; s.dispatchEvent(new Event('change')); $$('#pLabSeg button').forEach(x => x.setAttribute('aria-pressed', x === b)); });
 $('#pLab').onchange = e => { P.labels = e.target.value; S.ui.exlabels = e.target.value; save(); exDraw(exPos()); P.lastIdx = -2; exBoard(Math.max(0, P.running ? evIndexAt(Math.max(0, exPos()) % P.L) : P.cursor)); };
+function setNeckRecall(on){
+  P.recall=on&&isEss(P.ex.id);
+  if(P.running&&!P.preview)exReanchor(P.bpm);
+  renderExTransport();exDraw(exPos());exBoard(P.running?evIndexAt(exPos()):P.cursor);
+  practiceRemember();
+}
+$('#pRecall').onchange=e=>setNeckRecall(e.target.checked);
+$('#pHarmony').onchange=e=>{S.ui.exopts.backing=e.target.checked;save();if(P.running)exReanchor(P.bpm);};
 $('#pListen').onclick = exListen;
 $('#pClean').onclick = () => exFeedback('clean'); $('#pAlmost').onclick = () => exFeedback('almost'); $('#pMessy').onclick = () => exFeedback('messy');
 $('#pKey').onchange = e => { exStat(P.ex.id).key = +e.target.value; save(); exLoad(P.step); renderExPlayer(); };
